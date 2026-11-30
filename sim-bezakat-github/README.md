@@ -2,7 +2,7 @@
 
 Portal monitoring penerima Beasiswa Zakat Indonesia untuk awardee, koordinator, pengelola LAZ, dan Kemenag. Aplikasi ini memakai **PHP native, PostgreSQL, HTML/CSS, dan JavaScript biasa**. Tidak memakai server Next.js/React/TypeScript.
 
-**Deploy ke proyek Vercel yang sudah ada dan Neon:** ikuti [panduan Vercel–Neon](docs/VERCEL-NEON.md). Konfigurasi `vercel.json` memakai runtime PHP komunitas; kode aplikasi tetap PHP. Panduan mencakup Root Directory, environment variables, role terbatas, migrasi domain 001–007 dan 009–010, serta SQL 008 untuk sesi bersama.
+**Deploy ke proyek Vercel yang sudah ada dan Neon:** ikuti [panduan Vercel–Neon](docs/VERCEL-NEON.md). Konfigurasi `vercel.json` memakai runtime PHP komunitas; kode aplikasi tetap PHP. Panduan mencakup Root Directory, environment variables, role terbatas, migrasi domain 001–007 dan 009–011, serta SQL 008 untuk sesi bersama.
 
 ## Fitur
 
@@ -90,7 +90,7 @@ try {
 
 Jika server lokal sudah mengizinkan koneksi admin tanpa password, cukup jalankan perintah PHP di atas tanpa menyiapkan variabel admin.
 
-Alat memakai admin hanya untuk membuat role terbatas dan database baru, kemudian menjalankan migrasi domain 001–007 dan 009–010 sebagai migrator. Seed fiktif dipasang ke database kosong. Password aplikasi/migrator dan password akun fiktif dibuat secara lokal; nilai tersebut tidak dibundel dalam repository. Jangan ulangi alat ini sebagai cara memperbarui database berisi data.
+Alat memakai admin hanya untuk membuat role terbatas dan database baru, kemudian menjalankan migrasi domain 001–007 dan 009–011 sebagai migrator. Seed fiktif dipasang ke database kosong. Password aplikasi/migrator dan password akun fiktif dibuat secara lokal; nilai tersebut tidak dibundel dalam repository. Jangan ulangi alat ini sebagai cara memperbarui database berisi data.
 
 SQL struktur terletak pada `database/migrations/`; seed fiktif pada `database/seeds/001_demo.sql`. Seed memerlukan hash yang disediakan alat penyiapan, sehingga tidak dijalankan sendiri tanpa parameter yang sesuai. Tidak ada dump database asli dalam repository.
 
@@ -124,7 +124,7 @@ Password akun fiktif dihasilkan saat setup dan disimpan sebagai `BEZAKAT_TEST_PA
 app/                  bootstrap, PDO, session, validasi, aturan bisnis, renderer
 views/                halaman dan bagian tampilan PHP yang dapat dipakai ulang
 public/               document root, endpoint PHP, gambar, CSS, font, JavaScript
-database/migrations/  SQL struktur PostgreSQL domain 001–007 dan 009–010
+database/migrations/  SQL struktur PostgreSQL domain 001–007 dan 009–011
 database/seeds/       data contoh fiktif, tanpa kredensial asli
 tools/                diagnosis koneksi dan penyiapan database baru
 api/index.php         entrypoint PHP dinamis khusus Vercel
@@ -169,3 +169,8 @@ git push -u origin main
 Ganti URL placeholder dengan repository tujuan. Periksa daftar staged sebelum commit: `.env.local`, sesi, log, dump, unggahan dan kredensial migrator tidak boleh muncul. Gunakan autentikasi GitHub melalui credential manager/SSH; jangan menaruh token pada URL remote. Jika remote sudah berisi commit, selaraskan riwayat terlebih dahulu dan jangan memakai force push secara otomatis.
 
 Folder distribusi ini tidak menyertakan `.git` sumber. Persiapan berkas tidak melakukan commit, perubahan riwayat, push, atau publikasi otomatis.
+
+
+## Hapus dokumen keuangan
+
+Fitur hapus memakai backend PostgreSQL dan mempertahankan riwayat pengajuan. Sebelum menjalankan versi ini, terapkan SQL 009 untuk unggahan, SQL 010 untuk foto profil, lalu SQL 011 untuk hapus dokumen sebagai migrator. Lihat [penyiapan dan hasil pengujian](docs/FINANCE-DELETE.md). Uji tambahan: `php tests/finance-delete.php`.

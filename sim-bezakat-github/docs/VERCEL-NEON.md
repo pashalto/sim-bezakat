@@ -92,6 +92,10 @@ Jika database/role sudah ada, **jangan menjalankan ulang setup 000 atau memaksak
 3. Deploy kode dengan konfigurasi Neon dan sesi yang sudah ada. Foto memakai penyimpanan privat PostgreSQL yang sama dengan dokumen keuangan. Tabel `foto_profil_awardee` memiliki satu baris per awardee. Isi dan metadata foto lama diganti dalam transaksi yang sama. Tidak diperlukan bucket atau variabel lingkungan tambahan.
 4. Dari akun awardee uji, buka **Profil → Ubah Foto**, pilih JPEG, PNG, atau WebP hingga 2 MiB, lalu periksa foto setelah masuk kembali.
 
+## Mengaktifkan hapus dokumen keuangan
+
+Setelah `010_awardee_photo.sql` berhasil, jalankan `database/migrations/011_delete_finance_files.sql` sekali sebagai `sim_bezakat_migrator`. Periksa `SELECT max(version) FROM sim_bezakat.schema_version;`. Hasilnya `11` setelah kedua fitur terpasang. Panduan [hapus dokumen keuangan](FINANCE-DELETE.md) menjelaskan perilaku dan pengujiannya.
+
 ## Memasang skema pada database baru
 
 Hubungkan **langsung sebagai migrator**, bukan melalui `-pooler`. Dari root repository, contoh PowerShell berikut menjalankan masing-masing berkas sekali. Hentikan jika salah satu perintah gagal.
@@ -108,7 +112,8 @@ $migrationFiles = @(
   'database/migrations/007_edit_coordinator_reviews.sql',
   'database/deploy/008_serverless_state.sql',
   'database/migrations/009_finance_files.sql',
-  'database/migrations/010_awardee_photo.sql'
+  'database/migrations/010_awardee_photo.sql',
+  'database/migrations/011_delete_finance_files.sql'
 )
 foreach ($file in $migrationFiles) {
   psql -X -W -v ON_ERROR_STOP=1 $migrationConnection -f $file
