@@ -85,6 +85,13 @@ Jika database/role sudah ada, **jangan menjalankan ulang setup 000 atau memaksak
 3. Di Vercel, pertahankan konfigurasi koneksi Neon serta sesi yang sudah bekerja. Fitur keuangan memakai role aplikasi yang sama dengan TLS `verify-full`. Tidak ada bucket atau token storage tambahan.
 4. Setelah redeploy, gunakan akun awardee uji, unggah PDF atau Excel maksimal 2 MiB, muat ulang halaman Keuangan, dan unduh kembali. Berkas lama yang hanya memiliki metadata seed belum mempunyai isi untuk diunduh.
 
+## Mengaktifkan foto profil awardee
+
+1. Pada branch Neon tujuan, hubungkan ke host langsung sebagai `sim_bezakat_migrator`. Periksa `SELECT current_database(), current_user;` dan `SELECT max(version) FROM sim_bezakat.schema_version;`. Migrasi foto memerlukan database `sim_bezakat_dev` dengan versi domain 9.
+2. Jalankan `database/migrations/010_awardee_photo.sql` sekali. Jika versi masih 7, ikuti langkah pemasangan 009 di atas terlebih dahulu.
+3. Deploy kode dengan konfigurasi Neon dan sesi yang sudah ada. Foto memakai penyimpanan privat PostgreSQL yang sama dengan dokumen keuangan. Tabel `foto_profil_awardee` memiliki satu baris per awardee. Isi dan metadata foto lama diganti dalam transaksi yang sama. Tidak diperlukan bucket atau variabel lingkungan tambahan.
+4. Dari akun awardee uji, buka **Profil → Ubah Foto**, pilih JPEG, PNG, atau WebP hingga 2 MiB, lalu periksa foto setelah masuk kembali.
+
 ## Memasang skema pada database baru
 
 Hubungkan **langsung sebagai migrator**, bukan melalui `-pooler`. Dari root repository, contoh PowerShell berikut menjalankan masing-masing berkas sekali. Hentikan jika salah satu perintah gagal.
@@ -100,7 +107,8 @@ $migrationFiles = @(
   'database/migrations/006_coordinator_reviews.sql',
   'database/migrations/007_edit_coordinator_reviews.sql',
   'database/deploy/008_serverless_state.sql',
-  'database/migrations/009_finance_files.sql'
+  'database/migrations/009_finance_files.sql',
+  'database/migrations/010_awardee_photo.sql'
 )
 foreach ($file in $migrationFiles) {
   psql -X -W -v ON_ERROR_STOP=1 $migrationConnection -f $file

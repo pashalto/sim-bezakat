@@ -11,6 +11,10 @@ try{
         $_SESSION=[];session_regenerate_id(true);csrf();json_response(['ok'=>true]);
     }
     $user=current_user();
+    if ($action === 'profile-photo') {
+        require dirname(__DIR__).'/app/profile-photo.php';
+        profile_photo($user, $method);
+    }
     if ($action === 'finance-upload' || $action === 'finance-download') {
         require dirname(__DIR__).'/app/finance.php';
         $allowed = $action === 'finance-upload' ? 'POST' : 'GET';
