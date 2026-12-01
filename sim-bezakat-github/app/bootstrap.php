@@ -63,6 +63,7 @@ $GLOBALS['monthNames'] = ['Januari','Februari','Maret','April','Mei','Juni','Jul
 $GLOBALS['reviewReasons'] = ['Belum lengkap','Data tidak konsisten','Bukti tidak sesuai','Berkas tidak terbaca','Tautan tidak dapat diakses'];
 require __DIR__.'/portal.php';
 require __DIR__.'/coordinator.php';
+require __DIR__.'/khs.php';
 require __DIR__.'/render.php';
 require __DIR__.'/contexts.php';
 

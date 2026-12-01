@@ -18,7 +18,7 @@ Daftar tindak lanjut mendahulukan pengajuan dan KHS yang menunggu pemeriksaan, k
 
 Halaman `coordinator-detail` memeriksa kembali Awardee terhadap hasil query cakupan koordinator, termasuk ketika Awardee belum membuat laporan. Laporan yang sudah ada memakai komponen pemeriksaan `StaffPeriodDetail`. Halaman detail lama tetap menggunakan cakupan data portal yang sudah ada. Unduhan keuangan tetap melalui `portal_unduh_keuangan`, yang memeriksa hubungan koordinator dan Awardee di server.
 
-Metadata KHS dan akademik terbaru kini dapat dilihat koordinator. Proyek belum memiliki penyimpanan isi KHS, sehingga unduh dan perubahan status KHS belum disambungkan oleh fitur dashboard ini. Dokumen keuangan yang hanya berasal dari seed juga belum memiliki isi fisik.
+Metadata KHS dan akademik terbaru dapat dilihat koordinator. Setelah migrasi 014, PDF KHS dan riwayat versinya dapat diunduh sesuai cakupan akun pada halaman detail. Antarmuka perubahan status KHS belum ditambahkan. Dokumen keuangan dan KHS yang hanya berasal dari seed belum memiliki isi fisik. Lihat [Unggah KHS](KHS-UPLOAD.md).
 
 ## Migrasi
 

@@ -36,8 +36,7 @@ function profile_from(array $fields, array $academics=[]): array {
     $p['gpaType']='IPK';$p['gpaHistory']=[];
     foreach($fields as $k=>$v) if($v!==null) $p[$k]=$v;
     foreach($academics as $r) if((string)$r['ownerId']===(string)$p['ownerId']) {
-        $p['gpaSemester']='Semester '.$r['semester'];
-        if(($r['verifiedGpa']??null)!==null){$p['gpaHistory'][(int)$r['semester']-1]=$r['verifiedGpa'];$p['gpaValue']=number_format((float)$r['verifiedGpa'],2,',','');}
+        if(($r['verifiedGpa']??null)!==null){$p['gpaSemester']='Semester '.$r['semester'];$p['gpaHistory'][(int)$r['semester']-1]=$r['verifiedGpa'];$p['gpaValue']=number_format((float)$r['verifiedGpa'],2,',','');}
     }
     if($p['gpaHistory']) {for($i=0;$i<=max(array_keys($p['gpaHistory']));$i++)$p['gpaHistory'][$i]??=null;ksort($p['gpaHistory']);}
     return $p;
@@ -45,6 +44,7 @@ function profile_from(array $fields, array $academics=[]): array {
 function portal_session(array $user): array {
     $row=query_one("SELECT sim_bezakat.portal_ringkasan(?) AS overview, CASE WHEN ?='awardee' THEN sim_bezakat.portal_daftar_draf(?) ELSE '[]'::jsonb END AS drafts, CASE WHEN ? IN ('awardee','coordinator') THEN sim_bezakat.portal_daftar_pemeriksaan(?) ELSE '[]'::jsonb END AS reviews",[$user['id'],$user['role'],$user['id'],$user['role'],$user['id']]);
     $overview=json_decode($row['overview'],true,512,JSON_THROW_ON_ERROR);$drafts=array_map('normalize_draft',json_decode($row['drafts'],true,512,JSON_THROW_ON_ERROR));$reviews=json_decode($row['reviews'],true,512,JSON_THROW_ON_ERROR);
+    if ($user['role'] === 'awardee') $overview['academics'] = khs_records($user,$user['id']);
     $profiles=[];foreach($overview['profiles'] as $p)$profiles[$p['ownerId']]=profile_from($p,$overview['academics']);
     // Extra private fields and campus choices are needed only on the edit page.
     if ($user['role'] === 'awardee' && ($_GET['page'] ?? '') === 'profile' && isset($profiles[$user['id']])) {

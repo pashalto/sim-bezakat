@@ -22,7 +22,7 @@ try {
 }catch(Throwable $e){[$status,$message]=failure($e);if($status!==401)$GLOBALS['pageError']=$message;}
 $GLOBALS['portalData']=$data;
 ?><!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="<?=h(csrf())?>"><title>SIM-BEZAKAT</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/assets/portal.css"><link rel="stylesheet" href="/assets/native.css"><script src="/assets/portal.js" defer></script><?php if ($page === 'profile'): ?><script src="/assets/profile.js" defer></script><?php endif ?><?php if (in_array($page, ['finance','recap-detail','staff-detail','coordinator-detail'],true)): ?><script src="/assets/finance.js" defer></script><?php endif ?><?php if (!$preview && ($data['user']['role'] ?? '') === 'awardee'): ?><script src="/assets/profile-photo.js" defer></script><?php endif ?><?php if (($data['user']['role'] ?? '') === 'coordinator' && $page === 'dashboard'): ?><script src="/assets/coordinator.js" defer></script><?php endif ?></head>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="<?=h(csrf())?>"><title>SIM-BEZAKAT</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/assets/portal.css"><link rel="stylesheet" href="/assets/native.css"><script src="/assets/portal.js" defer></script><?php if ($page === 'profile'): ?><script src="/assets/profile.js" defer></script><?php endif ?><?php if (in_array($page, ['finance','recap-detail','staff-detail','coordinator-detail','transcript'],true)): ?><script src="/assets/finance.js" defer></script><?php endif ?><?php if (!$preview && ($data['user']['role'] ?? '') === 'awardee'): ?><script src="/assets/profile-photo.js" defer></script><?php endif ?><?php if (($data['user']['role'] ?? '') === 'coordinator' && $page === 'dashboard'): ?><script src="/assets/coordinator.js" defer></script><?php endif ?><?php if (in_array($page,['transcript','coordinator-detail','staff-detail'],true)): ?><script src="/assets/khs.js" defer></script><?php endif ?></head>
 <body class="min-h-screen bg-white text-zinc-950 antialiased"><div id="root" tabindex="-1">
 <?php if(!$data): echo view('LoginPage'); else:
     $account=$data['user'];$state=$data['state'];$profiles=(array)$state['profiles'];$periods=$state['periods'];$activePeriod=$data['activePeriod'];
@@ -77,10 +77,15 @@ try {
                 foreach ($periods as $item) if ($item['id'] === $row['detailId']) { $editing=$item;break; }
                 $GLOBALS['editingPeriod'] = $editing;
                 echo view('CoordinatorAwardeeDetail',array_merge($props,['dashboard'=>$dashboard,'row'=>$row,'report'=>$editing,
-                    'profile'=>$profiles[$row['ownerId']]]));
+                    'profile'=>$profiles[$row['ownerId']],'khs'=>khs_records($account,$row['ownerId'])]));
                 break;
             case 'awardees':case 'monitoring':echo view('AwardeeMatrix',$props);break;
-            case 'staff-detail':if($selected)echo view('StaffPeriodDetail',array_merge($props,['period'=>$selected,'profile'=>$profiles[$selected['ownerId']],'persistReview'=>true]));else echo view('AccessDenied');break;
+            case 'staff-detail':
+                if ($selected) {
+                    echo view('StaffPeriodDetail',array_merge($props,['period'=>$selected,'profile'=>$profiles[$selected['ownerId']],'persistReview'=>true]));
+                    echo view('KhsRecords',['transcripts'=>$preview ? [] : khs_records($account,$selected['ownerId'])]);
+                } else echo view('AccessDenied');
+                break;
             case 'account':echo view('StaffAccountPage',$props);break;
         }
     }

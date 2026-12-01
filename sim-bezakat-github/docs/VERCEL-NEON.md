@@ -115,7 +115,8 @@ $migrationFiles = @(
   'database/migrations/010_awardee_photo.sql',
   'database/migrations/011_delete_finance_files.sql',
   'database/migrations/012_edit_awardee_profile.sql',
-  'database/migrations/013_coordinator_dashboard.sql'
+  'database/migrations/013_coordinator_dashboard.sql',
+  'database/migrations/014_private_khs.sql'
 )
 foreach ($file in $migrationFiles) {
   psql -X -W -v ON_ERROR_STOP=1 $migrationConnection -f $file

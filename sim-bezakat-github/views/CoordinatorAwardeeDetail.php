@@ -17,11 +17,12 @@ ob_start(); ?>
         <p class="mt-2 text-xs text-slate-600">IPS <?=h($academic['ips'])?> · IPK <?=h($academic['gpa'])?></p>
         <div class="mt-3"><?=view('StatusPill',['status'=>$academic['status']])?></div>
         <p class="mt-3 break-words text-xs text-slate-600">KHS · <?=h($academic['name'])?></p>
-        <p class="mt-2 text-[10px] text-slate-500">Informasi KHS tercatat. Unduh berkas KHS belum tersedia.</p>
+
         <?php if($academic['verifiedSemester'] !== null): ?><p class="mt-3 text-xs text-emerald-800">Terverifikasi semester <?=h($academic['verifiedSemester'])?> · IPS <?=h($academic['verifiedIps'])?> · IPK <?=h($academic['verifiedGpa'])?></p><?php endif ?>
         <?php else: ?><p class="mt-4 text-xs text-slate-500">Belum ada catatan akademik atau KHS.</p><?php endif ?>
     </section>
 </div>
+<?=view('KhsRecords',['transcripts'=>$props['khs'] ?? []])?>
 <?php if($props['report']): echo view('StaffPeriodDetail',array_merge($props,['period'=>$props['report'],'profile'=>$props['profile'],'persistReview'=>true])); else: ?>
 <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
     <h2 class="text-sm font-extrabold">Laporan Bulanan</h2>

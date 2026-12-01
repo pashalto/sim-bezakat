@@ -6,6 +6,8 @@ Portal monitoring penerima Beasiswa Zakat Indonesia untuk awardee, koordinator, 
 
 Dashboard koordinator kini memakai data binaan dan periode dari database. Sebelum memakai revisi ini, jalankan migrasi 013 setelah skema 12. Panduan dan batas fitur KHS tersedia di [Dashboard Koordinator](docs/COORDINATOR-DASHBOARD.md).
 
+Unggah KHS PDF privat kini tersedia dengan IPS/IPK manual, riwayat versi, serta unduhan sesuai cakupan akun. Terapkan migrasi 014 setelah skema 13 sebelum memakai revisi ini. Lihat [panduan unggah KHS](docs/KHS-UPLOAD.md).
+
 ## Fitur
 
 - Login menggunakan `id_beasiswa`, logout, PHP session, serta pembatasan akses sesuai peran dan cakupan akun.
@@ -16,7 +18,7 @@ Dashboard koordinator kini memakai data binaan dan periode dari database. Sebelu
 - Laporan cetak A4 yang dapat disimpan sebagai PDF melalui browser.
 - Tampilan desktop dan ponsel dengan aset, ikon, font lokal, dan desain portal yang sudah ada.
 
-**Batas fitur:** unggah dan unduh KHS, dan pengajuan akhir laporan belum tersambung pada jalur PostgreSQL. Halamannya tetap tersedia sebagai tampilan hanya baca/fitur dinonaktifkan. LAZ dan Kemenag memakai monitoring hanya baca. Konfirmasi uang bulanan merupakan simulasi dalam session, bukan catatan pembayaran PostgreSQL. Metadata berkas dalam seed tidak berarti file fisiknya tersedia.
+**Batas fitur:** antarmuka verifikasi KHS dan pengajuan akhir laporan belum tersambung pada jalur PostgreSQL. Halamannya tetap tersedia sebagai tampilan hanya baca/fitur dinonaktifkan. LAZ dan Kemenag memakai monitoring hanya baca. Konfirmasi uang bulanan merupakan simulasi dalam session, bukan catatan pembayaran PostgreSQL. Metadata berkas dalam seed tidak berarti file fisiknya tersedia.
 
 ## Kebutuhan dan dependensi
 

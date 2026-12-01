@@ -11,6 +11,14 @@ try{
         $_SESSION=[];session_regenerate_id(true);csrf();json_response(['ok'=>true]);
     }
     $user=current_user();
+    if ($action === 'khs-upload') {
+        if ($method !== 'POST') { header('Allow: POST'); throw new PortalError(405,'Gunakan POST.'); }
+        khs_upload($user);
+    }
+    if ($action === 'khs-download') {
+        if ($method !== 'GET') { header('Allow: GET'); throw new PortalError(405,'Gunakan GET.'); }
+        khs_download($user);
+    }
     if ($action === 'coordinator-dashboard') {
         if ($method !== 'GET') { header('Allow: GET'); throw new PortalError(405, 'Gunakan GET.'); }
         json_response(coordinator_dashboard($user, $_GET['monitoringPeriod'] ?? null));
