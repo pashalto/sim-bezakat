@@ -4,6 +4,8 @@ Portal monitoring penerima Beasiswa Zakat Indonesia untuk awardee, koordinator, 
 
 **Deploy ke proyek Vercel yang sudah ada dan Neon:** ikuti [panduan Vercel–Neon](docs/VERCEL-NEON.md). Konfigurasi `vercel.json` memakai runtime PHP komunitas; kode aplikasi tetap PHP. Panduan mencakup Root Directory, environment variables, role terbatas, migrasi domain 001–007 dan 009–011, serta SQL 008 untuk sesi bersama.
 
+Dashboard koordinator kini memakai data binaan dan periode dari database. Sebelum memakai revisi ini, jalankan migrasi 013 setelah skema 12. Panduan dan batas fitur KHS tersedia di [Dashboard Koordinator](docs/COORDINATOR-DASHBOARD.md).
+
 ## Fitur
 
 - Login menggunakan `id_beasiswa`, logout, PHP session, serta pembatasan akses sesuai peran dan cakupan akun.

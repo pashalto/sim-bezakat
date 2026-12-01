@@ -11,6 +11,10 @@ try{
         $_SESSION=[];session_regenerate_id(true);csrf();json_response(['ok'=>true]);
     }
     $user=current_user();
+    if ($action === 'coordinator-dashboard') {
+        if ($method !== 'GET') { header('Allow: GET'); throw new PortalError(405, 'Gunakan GET.'); }
+        json_response(coordinator_dashboard($user, $_GET['monitoringPeriod'] ?? null));
+    }
     if ($action === 'profile') {
         if ($method !== 'PUT') {
             header('Allow: PUT');

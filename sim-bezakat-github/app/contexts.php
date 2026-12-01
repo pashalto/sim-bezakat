@@ -34,7 +34,7 @@ function view_context(string $name,array $v): array {
         case 'AwardeeMatrix':return ['year'=>(int)($_GET['year']??$v['year'])];
         case 'ActionRow':return ['target'=>['Lengkapi Laporan Bulanan'=>'report','Unggah Dokumen Keuangan'=>'finance','Tindak Lanjut Perbaikan'=>'recap'][$v['title']]??'dashboard'];
         case 'StaffPeriodDetail':
-            $p=$v['period'];$can=$v['account']['role']==='coordinator';$final=in_array($p['reportStatus'],['revision','approved','rejected'],true);$editing=!$final||($_GET['edit']??'')==='1';
+            $p=$v['period'];$can=$v['account']['role']==='coordinator' && !empty($p['submittedAt']);$final=in_array($p['reportStatus'],['revision','approved','rejected'],true);$editing=!$final||($_GET['edit']??'')==='1';
             $sections=array_filter((array)$p['sectionReviews'],fn($r)=>in_array($r['status'],['approved','revision'],true));$finance=[];foreach($p['financeDocuments'] as $d)if(in_array($d['status'],['approved','revision'],true))$finance[$d['id']]=['status'=>$d['status'],'reason'=>$d['reason']??''];
             $n=count($sections);$m=count($finance);
             return ['canReview'=>$can,'readOnly'=>!$can||!$editing,'hasFinalDecision'=>$final,'editingReview'=>$editing,'reviewing'=>null,'selectedQuestions'=>[],'reason'=>'','financeReview'=>null,'savingReview'=>'','bulkRejectOpen'=>false,'bulkRejectReason'=>'','finalDraftDecision'=>null,'draftSectionReviews'=>$sections,'draftFinanceReviews'=>$finance,'reviewedSections'=>$n,'reviewedFinance'=>$m,'reviewComplete'=>$n===count($GLOBALS['reportSections'])&&$m===count($p['financeDocuments'])];

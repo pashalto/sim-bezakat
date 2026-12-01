@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 require dirname(__DIR__).'/app/bootstrap.php';
+// Keep error HTTP status available until page data and views have finished rendering.
+ob_start();
 $page=(string)($_GET['page']??'dashboard');
 $preview=env('VERCEL')!=='1'&&isset($_GET['preview'])&&env('BEZAKAT_ENABLE_PREVIEW')==='1'&&in_array($_SERVER['REMOTE_ADDR']??'', ['127.0.0.1','::1'],true);
 $GLOBALS['preview']=$preview;
@@ -20,11 +22,11 @@ try {
 }catch(Throwable $e){[$status,$message]=failure($e);if($status!==401)$GLOBALS['pageError']=$message;}
 $GLOBALS['portalData']=$data;
 ?><!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="<?=h(csrf())?>"><title>SIM-BEZAKAT</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/assets/portal.css"><link rel="stylesheet" href="/assets/native.css"><script src="/assets/portal.js" defer></script><?php if ($page === 'profile'): ?><script src="/assets/profile.js" defer></script><?php endif ?><?php if (in_array($page, ['finance','recap-detail','staff-detail'],true)): ?><script src="/assets/finance.js" defer></script><?php endif ?><?php if (!$preview && ($data['user']['role'] ?? '') === 'awardee'): ?><script src="/assets/profile-photo.js" defer></script><?php endif ?></head>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="<?=h(csrf())?>"><title>SIM-BEZAKAT</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/assets/portal.css"><link rel="stylesheet" href="/assets/native.css"><script src="/assets/portal.js" defer></script><?php if ($page === 'profile'): ?><script src="/assets/profile.js" defer></script><?php endif ?><?php if (in_array($page, ['finance','recap-detail','staff-detail','coordinator-detail'],true)): ?><script src="/assets/finance.js" defer></script><?php endif ?><?php if (!$preview && ($data['user']['role'] ?? '') === 'awardee'): ?><script src="/assets/profile-photo.js" defer></script><?php endif ?><?php if (($data['user']['role'] ?? '') === 'coordinator' && $page === 'dashboard'): ?><script src="/assets/coordinator.js" defer></script><?php endif ?></head>
 <body class="min-h-screen bg-white text-zinc-950 antialiased"><div id="root" tabindex="-1">
 <?php if(!$data): echo view('LoginPage'); else:
     $account=$data['user'];$state=$data['state'];$profiles=(array)$state['profiles'];$periods=$state['periods'];$activePeriod=$data['activePeriod'];
-    $allowed=$account['role']==='awardee'?['dashboard','profile','transcript','report','finance','recap','recap-detail']:['dashboard','awardees','monitoring','staff-detail','account'];
+    $allowed=$account['role']==='awardee'?['dashboard','profile','transcript','report','finance','recap','recap-detail']:['dashboard','awardees','monitoring','staff-detail','coordinator-detail','account'];
     if(!in_array($page,$allowed,true)){$page='forbidden';http_response_code(403);}
     $current=null;$selected=null;$profile=$profiles[$account['id']]??null;
     foreach($periods as $p){if($p['ownerId']===$account['id']&&$activePeriod&&$p['month']===$activePeriod['month']&&$p['year']===$activePeriod['year'])$current=$p;if($p['id']===($_GET['period']??''))$selected=$p;}
@@ -56,13 +58,42 @@ try {
         }
     }else{
         switch($page){
-            case 'dashboard':echo view('StaffDashboard',$props);break;
+            case 'dashboard':
+                if ($account['role'] !== 'coordinator') { echo view('StaffDashboard',$props); break; }
+                if ($preview) {
+                    echo tag('p',['class'=>'rounded-xl bg-slate-50 p-5 text-xs text-slate-600'],['Masuk sebagai koordinator untuk melihat data binaan dari database.']);
+                    break;
+                }
+                echo view('CoordinatorDashboard',['dashboard'=>coordinator_dashboard($account,$_GET['monitoringPeriod'] ?? null)]);
+                break;
+            case 'coordinator-detail':
+                if ($account['role'] !== 'coordinator' || $preview) throw new PortalError(403,'Akses detail tidak tersedia.');
+                $dashboard = coordinator_dashboard($account,$_GET['monitoringPeriod'] ?? null);
+                $owner = $_GET['awardee'] ?? null;
+                $row = null;
+                foreach ($dashboard['awardees'] as $item) if ($item['ownerId'] === $owner) { $row=$item; break; }
+                if (!$row) throw new PortalError(404,'Awardee tidak ditemukan dalam binaan Anda.');
+                $editing = null;
+                foreach ($periods as $item) if ($item['id'] === $row['detailId']) { $editing=$item;break; }
+                $GLOBALS['editingPeriod'] = $editing;
+                echo view('CoordinatorAwardeeDetail',array_merge($props,['dashboard'=>$dashboard,'row'=>$row,'report'=>$editing,
+                    'profile'=>$profiles[$row['ownerId']]]));
+                break;
             case 'awardees':case 'monitoring':echo view('AwardeeMatrix',$props);break;
             case 'staff-detail':if($selected)echo view('StaffPeriodDetail',array_merge($props,['period'=>$selected,'profile'=>$profiles[$selected['ownerId']],'persistReview'=>true]));else echo view('AccessDenied');break;
             case 'account':echo view('StaffAccountPage',$props);break;
         }
     }
-}catch(Throwable $e){error_log('View failure: '.$e->getMessage());http_response_code(500);echo tag('p',['role'=>'alert','class'=>'rounded-xl bg-rose-50 p-4 text-sm text-rose-800'],['Halaman belum dapat dimuat. Periksa log lokal.']);}
+}catch(Throwable $e){
+    [$status,$message] = failure($e);
+    http_response_code($status);
+    $sqlstate = $e instanceof PDOException ? ($e->errorInfo[0] ?? '') : '';
+    error_log('bezakat.view page='.$page.' sqlstate='.(preg_match('/^[A-Z0-9]{5}$/D',(string)$sqlstate) ? $sqlstate : 'none'),4);
+    echo tag('div',['role'=>'alert','class'=>'rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800'],[
+        tag('p',[],[$page === 'dashboard' && $account['role'] === 'coordinator' ? 'Data dashboard belum dapat dimuat. Periksa koneksi atau migrasi dashboard, lalu coba lagi.' : $message]),
+        tag('a',['href'=>($_SERVER['REQUEST_URI'] ?? '/'),'class'=>'mt-3 inline-flex font-extrabold'],['Coba lagi']),
+    ]);
+}
 ?>
 </main></div></div>
 <template id="activity-template"><?=view('ActivityEditor',['activities'=>[['id'=>'__new__','name'=>'','type'=>'','role'=>'','description'=>'','evidence'=>'']],'disabled'=>false])?></template>
