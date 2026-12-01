@@ -10,9 +10,10 @@ $field = static function(string $key, string $label, int $max = 150, bool $requi
 $select = static function(string $name, string $label, array $options, string $value): Html {
     return tag('label', [], [tag('span', ['class'=>'mb-2 block text-[11px] font-bold text-slate-700'], [$label.' *']),
         tag('select', ['name'=>$name, 'required'=>true, 'value'=>$value, 'class'=>'form-input'],
-            array_map(static fn($option)=>tag('option', ['value'=>$option['id']], [$option['name']]), $options))]);
+            array_map(static fn($option)=>tag('option', ['value'=>$option['id'], 'disabled'=>!empty($option['disabled'])], [$option['name']]), $options))]);
 };
-$campuses = $profile['universityOptions'] ?? [['id'=>$profile['universityId'] ?? '', 'name'=>$profile['university'] ?? '']];
+$campuses = profile_university_options($profile, $preview);
+$universitiesPendingMigration = profile_universities_pending_migration($profile, $preview);
 $personal = [
     $field('fullName','Nama lengkap',150,true), $field('birthPlace','Tempat lahir'),
     $field('birthDate','Tanggal lahir',10,true,'date'),
@@ -75,7 +76,11 @@ return tag('div', ['class'=>'min-w-0'], [
                             array_values($profile['gpaHistory'] ?? []), array_keys(array_values($profile['gpaHistory'] ?? []))
                         )),
                     ]),
-                    tag('p', ['class'=>'mt-4 text-[11px] text-slate-500'], ['Perguruan tinggi dipilih dari daftar yang tersedia. Nilai akademik diperbarui melalui verifikasi transkrip.'])])]),
+                    tag('p', ['class'=>'mt-4 text-[11px] text-slate-500'], [
+                        $universitiesPendingMigration
+                            ? 'Daftar 20 perguruan tinggi akan aktif untuk disimpan setelah migrasi database 015 diterapkan. Nilai akademik diperbarui melalui verifikasi transkrip.'
+                            : 'Perguruan tinggi dipilih dari daftar yang tersedia. Nilai akademik diperbarui melalui verifikasi transkrip.',
+                    ])])]),
         ]),
         tag('p', ['data-profile-status'=>true,'role'=>'status','aria-live'=>'polite','class'=>'text-sm text-emerald-800'],
             [($_GET['saved'] ?? '') === '1' ? 'Profil berhasil disimpan.' : ($preview ? 'Masuk menggunakan akun awardee untuk mengedit profil.' : '')]),

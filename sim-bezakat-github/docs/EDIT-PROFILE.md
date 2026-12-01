@@ -22,6 +22,18 @@ psql -X -W -v ON_ERROR_STOP=1 -d $koneksiProfil -c "SELECT max(version) AS versi
 3. Hasil akhirnya versi `12`. Jika sudah versi 12, lewati migrasi ini. Setelah migrasi berhasil, commit dan push kode agar Vercel memakai versi terbaru.
 4. Masuk sebagai awardee, buka Profil, edit nama/alamat, lalu klik **Simpan Perubahan**. Buka ulang halaman dan masuk kembali untuk memeriksa hasilnya. Periksa kedua akun awardee untuk memastikan masing-masing menyimpan datanya sendiri.
 
+### Memasang daftar 20 perguruan tinggi (migrasi 015)
+
+Setelah skema berada pada versi `14`, jalankan migrasi `015_universities_list.sql` sebagai `sim_bezakat_migrator` untuk mengisi 20 perguruan tinggi resmi ke tabel `perguruan_tinggi` dan menyembunyikan kampus demo dari pilihan setelah awardee beralih ke kampus resmi:
+
+```powershell
+$koneksiProfil = 'host=YOUR-DIRECT-HOST.neon.tech port=5432 dbname=sim_bezakat_dev user=sim_bezakat_migrator sslmode=verify-full'
+psql -X -W -v ON_ERROR_STOP=1 -d $koneksiProfil -f database/migrations/015_universities_list.sql
+psql -X -W -v ON_ERROR_STOP=1 -d $koneksiProfil -c "SELECT max(version) AS versi_skema FROM sim_bezakat.schema_version;"
+```
+
+Hasil akhirnya versi `15`.
+
 Migrasi menambah `tempat_lahir`, `alamat_ktp`, dan `jenis_domisili` karena ketiga isian sudah ada pada formulir tetapi belum mempunyai kolom pada ERD yang diimplementasikan. Kolom `versi_profil` mendeteksi perubahan dari tab lain. Nama dan data kuliah tetap memakai `awardee`, nomor telepon memakai `akun_pengguna`, serta wali utama memakai baris pertama `kontak_wali`. Semuanya disimpan dalam satu transaksi. Dua fungsi terbatas memeriksa aktor yang diambil dari sesi PHP. Pengiriman ID pengguna lain, peran, ID beasiswa atau nilai akademik ditolak. Konflik NIM atau perubahan profil dari tab lain menampilkan pesan tanpa menimpa data.
 
 ## Pemeriksaan lokal

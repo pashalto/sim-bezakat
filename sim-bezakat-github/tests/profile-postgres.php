@@ -48,10 +48,22 @@ try {
         'domicileType'=>'Kos','domicileAddress'=>'Alamat domisili baru','guardianName'=>'Wali Uji',
         'guardianContact'=>'+62 000 123','phone'=>'+62 000 456','instagram'=>'@uji','tiktok'=>'@tiktok-uji',
         'facebook'=>'Akun Uji','twitter'=>'@x-uji','studyProgram'=>'Program Uji','studentNumber'=>'UJI-PROFILE-102','studyLevel'=>'D4']);
+    $itb = null;
+    foreach ($original['universityOptions'] ?? [] as $opt) {
+        if (($opt['name'] ?? '') === 'Institut Teknologi Bandung (ITB)') { $itb = $opt; break; }
+    }
+    if ($itb !== null) {
+        pg_profile_check(count($original['universityOptions']) >= 20, 'all 20 official universities available from PostgreSQL');
+        $input['universityId'] = $itb['id'];
+    }
     save_profile(['id'=>'-102','role'=>'awardee'], $input);
     $saved = test_profile('-102');
     foreach (array_diff(array_keys($input), ['profileVersion']) as $key) {
         pg_profile_check($saved[$key] === $input[$key], 'persistent '.$key);
+    }
+    if ($itb !== null) {
+        pg_profile_check($saved['university'] === 'Institut Teknologi Bandung (ITB)', 'selected official university persisted');
+        pg_profile_check(!in_array('Universitas Contoh Nusantara', array_column($saved['universityOptions'], 'name'), true), 'demo campus hidden after switching to official university');
     }
     pg_profile_check($saved['profileVersion'] === (string)((int)$input['profileVersion']+1), 'version incremented');
     pg_profile_check(test_profile('-101') === $other, 'other awardee untouched');
@@ -60,7 +72,7 @@ try {
     pg_profile_check($overviewAfter['academics'] === $overviewBefore['academics'], 'verified academics untouched');
     pg_profile_check(pg_profile_reject(fn()=>save_profile(['id'=>'-102','role'=>'awardee'], $input), '409'), 'stale version rejected');
     $input['profileVersion'] = $saved['profileVersion'];
-    pg_profile_check(pg_profile_reject(fn()=>save_profile(['id'=>'-102','role'=>'awardee'], array_replace($input,['studentNumber'=>'DEMO-NIM-A'])), '409'), 'duplicate NIM rejected');
+    pg_profile_check(pg_profile_reject(fn()=>save_profile(['id'=>'-102','role'=>'awardee'], array_replace($input,['universityId'=>$other['universityId'],'studentNumber'=>'DEMO-NIM-A'])), '409'), 'duplicate NIM rejected');
     pg_profile_check(test_profile('-102') === $saved, 'duplicate rejection atomic');
     pg_profile_check(pg_profile_reject(fn()=>save_profile(['id'=>'-102','role'=>'awardee'], array_replace($input,['universityId'=>'99998'])), '422'), 'unknown university rejected');
     pg_profile_check(test_profile('-102') === $saved, 'unknown university rejection atomic');

@@ -182,4 +182,4 @@ Fitur hapus memakai backend PostgreSQL dan mempertahankan riwayat pengajuan. Seb
 
 ## Edit profil awardee
 
-Data diri, kontak wali, media sosial, dan data kuliah dapat diedit dan disimpan. Terapkan migrasi 012 setelah versi 11 sebelum memperbarui deployment. Lihat [panduan edit profil](docs/EDIT-PROFILE.md). Uji fitur dengan php tests/profile.php dan node tests/profile-browser.cjs.
+Data diri, kontak wali, media sosial, dan data kuliah dapat diedit dan disimpan. Terapkan migrasi 012 setelah versi 11, lalu migrasi 015 setelah versi 14 untuk mengisi daftar 20 perguruan tinggi resmi pada pilihan profil. Lihat [panduan edit profil](docs/EDIT-PROFILE.md). Uji fitur dengan php tests/profile.php dan node tests/profile-browser.cjs.
