@@ -46,6 +46,11 @@ function portal_session(array $user): array {
     $row=query_one("SELECT sim_bezakat.portal_ringkasan(?) AS overview, CASE WHEN ?='awardee' THEN sim_bezakat.portal_daftar_draf(?) ELSE '[]'::jsonb END AS drafts, CASE WHEN ? IN ('awardee','coordinator') THEN sim_bezakat.portal_daftar_pemeriksaan(?) ELSE '[]'::jsonb END AS reviews",[$user['id'],$user['role'],$user['id'],$user['role'],$user['id']]);
     $overview=json_decode($row['overview'],true,512,JSON_THROW_ON_ERROR);$drafts=array_map('normalize_draft',json_decode($row['drafts'],true,512,JSON_THROW_ON_ERROR));$reviews=json_decode($row['reviews'],true,512,JSON_THROW_ON_ERROR);
     $profiles=[];foreach($overview['profiles'] as $p)$profiles[$p['ownerId']]=profile_from($p,$overview['academics']);
+    // Extra private fields and campus choices are needed only on the edit page.
+    if ($user['role'] === 'awardee' && ($_GET['page'] ?? '') === 'profile' && isset($profiles[$user['id']])) {
+        $details = sql_json('SELECT sim_bezakat.portal_baca_profil(?) AS profile', [$user['id']], 'profile');
+        $profiles[$user['id']] = array_replace($profiles[$user['id']], $details ?? []);
+    }
     $source=$user['role']==='awardee'?array_map(fn($d)=>array_merge($d,['ownerId'=>$user['id']]),$drafts):$overview['reports'];$periods=[];
     $statuses=['draf'=>'draft','perlu_revisi'=>'revision','disetujui'=>'approved','ditolak'=>'rejected','diajukan'=>'submitted'];
     foreach($source as $entry){

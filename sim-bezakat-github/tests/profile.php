@@ -1,0 +1,60 @@
+<?php
+declare(strict_types=1);
+define('NO_SESSION', true);
+require dirname(__DIR__).'/app/bootstrap.php';
+require ROOT.'/app/profile.php';
+set_error_handler(static function(int $severity,string $message,string $file,int $line): never {
+    throw new ErrorException($message,0,$severity,$file,$line);
+});
+$checks = 0;
+function profile_check(bool $result, string $label): void {
+    global $checks;
+    if (!$result) throw new RuntimeException('FAIL '.$label);
+    $checks++;
+    echo 'PASS '.$label.PHP_EOL;
+}
+function profile_rejected(array $input): bool {
+    try { validate_profile($input); return false; } catch (PortalError $e) { return $e->status === 422; }
+}
+$valid = [
+    'fullName'=>"Ayu O'Contoh", 'birthPlace'=>'Bogor', 'birthDate'=>'2005-01-01', 'gender'=>'P',
+    'identityAddress'=>'', 'domicileType'=>'Kos', 'domicileAddress'=>'Alamat fiktif',
+    'guardianName'=>'Wali Contoh', 'guardianContact'=>'+62 000', 'phone'=>'000',
+    'instagram'=>'@contoh', 'tiktok'=>'', 'facebook'=>'', 'twitter'=>'',
+    'universityId'=>'-1', 'studyProgram'=>'Statistika', 'studentNumber'=>'UJI-55', 'studyLevel'=>'S1',
+    'profileVersion'=>'0',
+];
+profile_check(validate_profile($valid) === $valid, 'valid profile and apostrophe preserved');
+profile_check(validate_profile(array_replace($valid,['fullName'=>'  Ayu Contoh  ']))['fullName'] === 'Ayu Contoh', 'whitespace normalized');
+profile_check(validate_profile(array_replace($valid,['instagram'=>'']))['instagram'] === '', 'optional social field can be cleared');
+foreach (['ownerId','id_akun','role','gpaValue','sponsor','registrationNumber','id_koordinator'] as $key) {
+    profile_check(profile_rejected($valid+[$key=>'other']), 'server-owned '.$key.' rejected');
+}
+foreach (['fullName'=>' ', 'guardianContact'=>'', 'domicileAddress'=>'', 'birthDate'=>'2025-02-29',
+    'gender'=>'X', 'universityId'=>'0', 'profileVersion'=>'-1', 'studentNumber'=>str_repeat('A',101)] as $key=>$value) {
+    profile_check(profile_rejected(array_replace($valid,[$key=>$value])), 'invalid '.$key.' rejected');
+}
+profile_check(profile_rejected(array_replace($valid,['birthDate'=>(new DateTimeImmutable('tomorrow'))->format('Y-m-d')])), 'future birth date rejected');
+profile_check(profile_rejected(array_replace($valid,['fullName'=>['Ayu']])), 'non-string rejected');
+profile_check(profile_rejected(array_replace($valid,['fullName'=>"Ayu\0Contoh"])), 'control characters rejected');
+$missing = $valid; unset($missing['twitter']);
+profile_check(profile_rejected($missing), 'incomplete request rejected');
+try { save_profile(['id'=>'-2','role'=>'coordinator'], $valid); profile_check(false,'staff denied'); }
+catch (PortalError $e) { profile_check($e->status === 403, 'staff cannot write awardee profile'); }
+
+$profile = profile_from(['ownerId'=>'-101','fullName'=>'<script>alert(1)</script>',
+    'university'=>'Kampus Contoh','studyProgram'=>'Statistika','registrationNumber'=>'BZI-251-0000055'] + $valid);
+$html = view('ProfilePage', ['profile'=>$profile,'connected'=>true])->value;
+libxml_use_internal_errors(true);
+$dom = new DOMDocument(); $dom->loadHTML('<?xml encoding="UTF-8">'.$html);
+libxml_clear_errors();
+$xpath = new DOMXPath($dom);
+profile_check($xpath->query('//form[@data-profile-form]//fieldset[@disabled]')->length === 0, 'connected profile form enabled');
+profile_check($xpath->query('//form[@data-profile-form]//button[@type="submit" and not(@disabled)]')->length === 1, 'save button enabled');
+profile_check($xpath->query('//form[@data-profile-form]//*[@name]')->length === count($valid), 'all editable fields submitted');
+profile_check(!str_contains($html,'<script>alert(1)</script>'), 'profile text escaped');
+profile_check($xpath->query('//input[@readonly and @name]')->length === 0, 'verified and administrative fields excluded from request');
+profile_check($xpath->query('//input[@data-photo-input]')->length === 1, 'photo upload preserved');
+$GLOBALS['preview'] = true;
+profile_check(str_contains(view('ProfilePage',['profile'=>$profile])->value,'<fieldset disabled'), 'preview remains read-only');
+echo $checks.' profile checks passed'.PHP_EOL;

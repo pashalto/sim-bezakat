@@ -1,9 +1,18 @@
 <?php
-// Imported original markup; native PHP rendering. Edit this view freely.
-$label = $props['label'] ?? null;
-$value = $props['value'] ?? null;
+declare(strict_types=1);
+$label = $props['label'] ?? '';
+$value = $props['value'] ?? '';
 $type = $props['type'] ?? 'text';
-$onChange = $props['onChange'] ?? null;
-
-extract(view_context('ProfileField', get_defined_vars()), EXTR_OVERWRITE);
-return tag('label', ['class' => (jtruth(($type === 'textarea')) ? 'sm:col-span-2' : '')], [tag('span', ['class' => 'mb-2 block text-[11px] font-bold text-slate-700'], [$label]),(jtruth(($type === 'textarea')) ? tag('textarea', ['rows' => 3,'class' => 'form-input resize-y','data-question' => isset($question) ? jget($question,'id') : null], [$value]) : tag('input', ['type' => $type,'value' => $value,'class' => 'form-input','data-question' => isset($question) ? jget($question,'id') : null], []))]);
+$required = $props['required'] ?? false;
+$attrs = [
+    'name'=>$props['name'] ?? null, 'class'=>'form-input',
+    'required'=>$required, 'readonly'=>$props['readonly'] ?? false,
+    'maxlength'=>$props['maxlength'] ?? null,
+];
+$control = $type === 'textarea'
+    ? tag('textarea', $attrs + ['rows'=>3], [$value])
+    : tag('input', $attrs + ['type'=>$type, 'value'=>$value, 'max'=>$type === 'date' ? date('Y-m-d') : null]);
+return tag('label', ['class'=>$type === 'textarea' ? 'sm:col-span-2' : ''], [
+    tag('span', ['class'=>'mb-2 block text-[11px] font-bold text-slate-700'], [$label.($required ? ' *' : '')]),
+    $control,
+]);

@@ -14,7 +14,7 @@ Portal monitoring penerima Beasiswa Zakat Indonesia untuk awardee, koordinator, 
 - Laporan cetak A4 yang dapat disimpan sebagai PDF melalui browser.
 - Tampilan desktop dan ponsel dengan aset, ikon, font lokal, dan desain portal yang sudah ada.
 
-**Batas fitur:** edit data identitas, unggah dan unduh KHS, dan pengajuan akhir laporan belum tersambung pada jalur PostgreSQL. Halamannya tetap tersedia sebagai tampilan hanya baca/fitur dinonaktifkan. LAZ dan Kemenag memakai monitoring hanya baca. Konfirmasi uang bulanan merupakan simulasi dalam session, bukan catatan pembayaran PostgreSQL. Metadata berkas dalam seed tidak berarti file fisiknya tersedia.
+**Batas fitur:** unggah dan unduh KHS, dan pengajuan akhir laporan belum tersambung pada jalur PostgreSQL. Halamannya tetap tersedia sebagai tampilan hanya baca/fitur dinonaktifkan. LAZ dan Kemenag memakai monitoring hanya baca. Konfirmasi uang bulanan merupakan simulasi dalam session, bukan catatan pembayaran PostgreSQL. Metadata berkas dalam seed tidak berarti file fisiknya tersedia.
 
 ## Kebutuhan dan dependensi
 
@@ -174,3 +174,8 @@ Folder distribusi ini tidak menyertakan `.git` sumber. Persiapan berkas tidak me
 ## Hapus dokumen keuangan
 
 Fitur hapus memakai backend PostgreSQL dan mempertahankan riwayat pengajuan. Sebelum menjalankan versi ini, terapkan SQL 009 untuk unggahan, SQL 010 untuk foto profil, lalu SQL 011 untuk hapus dokumen sebagai migrator. Lihat [penyiapan dan hasil pengujian](docs/FINANCE-DELETE.md). Uji tambahan: `php tests/finance-delete.php`.
+
+
+## Edit profil awardee
+
+Data diri, kontak wali, media sosial, dan data kuliah dapat diedit dan disimpan. Terapkan migrasi 012 setelah versi 11 sebelum memperbarui deployment. Lihat [panduan edit profil](docs/EDIT-PROFILE.md). Uji fitur dengan php tests/profile.php dan node tests/profile-browser.cjs.

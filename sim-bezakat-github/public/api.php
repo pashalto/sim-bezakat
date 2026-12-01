@@ -11,6 +11,15 @@ try{
         $_SESSION=[];session_regenerate_id(true);csrf();json_response(['ok'=>true]);
     }
     $user=current_user();
+    if ($action === 'profile') {
+        if ($method !== 'PUT') {
+            header('Allow: PUT');
+            throw new PortalError(405, 'Metode tidak diizinkan.');
+        }
+        require dirname(__DIR__).'/app/profile.php';
+        save_profile($user, request_body());
+        json_response(['ok'=>true]);
+    }
     if ($action === 'profile-photo') {
         require dirname(__DIR__).'/app/profile-photo.php';
         profile_photo($user, $method);

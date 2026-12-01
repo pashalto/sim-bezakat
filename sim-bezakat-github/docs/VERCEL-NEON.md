@@ -113,7 +113,8 @@ $migrationFiles = @(
   'database/deploy/008_serverless_state.sql',
   'database/migrations/009_finance_files.sql',
   'database/migrations/010_awardee_photo.sql',
-  'database/migrations/011_delete_finance_files.sql'
+  'database/migrations/011_delete_finance_files.sql',
+  'database/migrations/012_edit_awardee_profile.sql'
 )
 foreach ($file in $migrationFiles) {
   psql -X -W -v ON_ERROR_STOP=1 $migrationConnection -f $file
@@ -179,3 +180,8 @@ Belum ada build/deploy Vercel atau koneksi Neon langsung yang diuji karena peker
 8. Neon SQL role sesuai hak minimum, koneksi pooled berhasil dengan `verify-full`, dan timeout/latensi/cold start sesuai kebutuhan. Uji transaksi terhadap pooler Neon yang sebenarnya; pengujian lokal menggunakan PostgreSQL direct.
 
 Jika deployment gagal, periksa log privat platform tanpa mempublikasikan connection string/password. Jangan menurunkan verifikasi TLS, menambahkan role owner ke runtime, atau mengalihkan sesi ke file untuk melewati kegagalan konfigurasi.
+
+
+## Mengaktifkan edit profil awardee
+
+Setelah versi 11, pasang migrasi 012 sebagai migrator sebelum memperbarui deployment. Hasil versi skema menjadi 12. Lihat [panduan edit profil](EDIT-PROFILE.md) untuk perintah dan pemeriksaan hasil.
