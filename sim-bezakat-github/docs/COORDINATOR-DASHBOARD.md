@@ -47,4 +47,6 @@ php tests/deployment.php
 node --check public/assets/coordinator.js
 ```
 
-Pengujian integrasi dilakukan pada PostgreSQL sementara dengan dua koordinator dan data Awardee fiktif. Koneksi Neon, data produksi, dan deployment Vercel untuk revisi dashboard memerlukan pemeriksaan setelah migrasi dan deployment oleh pemilik proyek.
+Pengujian integrasi dilakukan pada PostgreSQL sementara dengan dua koordinator dan data Awardee fiktif. Uji browser mencakup desktop dan simulasi sentuh HP, pemisahan cakupan, filter periode dan refresh, detail Awardee tanpa laporan, unduh keuangan sesuai cakupan, keadaan kosong, serta kegagalan query yang menampilkan pesan tanpa kartu angka nol.
+
+Atas permintaan pemilik proyek pada 1 Desember 2026, migrasi 013 berhasil diterapkan pada Neon setelah target sim_bezakat_dev, role migrator, dan skema 12 diperiksa. Skema akhir adalah versi 13. Pemeriksaan baca-saja terhadap dua koordinator aktif memastikan fungsi dapat dibaca, total sesuai jumlah baris, jumlah sudah/belum mengirim konsisten, dan seluruh baris sesuai hubungan koordinator–Awardee. Izin EXECUTE akun aplikasi juga terverifikasi. Tampilan Vercel untuk revisi ini belum diuji setelah deployment kode.
