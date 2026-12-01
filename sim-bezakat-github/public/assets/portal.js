@@ -5,23 +5,94 @@ let report=data?.period?structuredClone(data.period):null;
 if(report) report.answers={...report.answers};
 let section=Number(document.querySelector('[data-section].bg-emerald-800')?.dataset.section || 0);
 let dirty=false,busy=false;
+let editSeq=0,savedSeq=0,autoSaveTimer=null,savePromise=null,autoSaveDisabled=false;
+let autoSaveState={tone:'idle',text:''};
+const AUTOSAVE_TONES={idle:'text-slate-400',pending:'text-amber-700',saving:'text-emerald-700',saved:'text-emerald-700',error:'text-rose-700'};
 let lockedElements=[];
 const pending=new Map();let finalDecision=null, finalReason='';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 function toast(message){const el=$('#toast');el.textContent=message;el.hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.hidden=true,5000);}
-async function api(action,method='GET',body){
-  const response=await fetch('/api.php?action='+encodeURIComponent(action),{method,credentials:'same-origin',cache:'no-store',headers:body===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':$('meta[name="csrf-token"]').content},body:body===undefined?undefined:JSON.stringify(body)});
-  const result=await response.json();if(!response.ok)throw new Error(result.error||'Permintaan gagal.');return result;
+function formatTimeNow(){const now=new Date();return String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');}
+function canAutoSave(){
+  if(data?.page!=='report'||!report||data.user?.role!=='awardee'||data.preview||autoSaveDisabled)return false;
+  if(!['draft','revision'].includes(report.reportStatus))return false;
+  return !!data.drafts.find(d=>d.periodId===report.id);
+}
+function renderAutoSaveStatus(){
+  if(data?.page!=='report')return;
+  let tone=autoSaveState.tone,text=autoSaveState.text;
+  if(!text){tone='idle';text=data.preview?'Mode pratinjau (auto-save nonaktif)':'Auto-save aktif';}
+  const toneClass=AUTOSAVE_TONES[tone]||AUTOSAVE_TONES.idle;
+  $$('[data-autosave-status]').forEach(el=>{
+    el.textContent=text;
+    el.classList.remove('text-slate-400','text-amber-700','text-emerald-700','text-rose-700');
+    el.classList.add(toneClass);
+  });
+}
+function setAutoSaveStatus(tone,text){autoSaveState={tone,text};renderAutoSaveStatus();}
+function scheduleAutoSave(delayMs=1500){
+  if(!canAutoSave()){if(data?.preview&&data?.page==='report')setAutoSaveStatus('idle','Mode pratinjau (auto-save nonaktif)');return;}
+  clearTimeout(autoSaveTimer);
+  if(!savePromise)setAutoSaveStatus('pending','Menunggu simpan otomatis...');
+  autoSaveTimer=setTimeout(()=>{autoSaveTimer=null;void runAutoSave();},delayMs);
+}
+function markDirty(delayMs=1500){editSeq++;dirty=true;scheduleAutoSave(delayMs);}
+async function api(action,method='GET',body,options={}){
+  const response=await fetch('/api.php?action='+encodeURIComponent(action),{...options,method,credentials:'same-origin',cache:'no-store',headers:body===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':$('meta[name="csrf-token"]').content},body:body===undefined?undefined:JSON.stringify(body)});
+  const result=await response.json();if(!response.ok){const err=new Error(result.error||'Permintaan gagal.');err.status=response.status;throw err;}return result;
 }
 function destination(page,period){const url=new URL(location.href);url.searchParams.set('page',page);for(const k of ['panel','section','edit'])url.searchParams.delete(k);if(period)url.searchParams.set('period',period);else url.searchParams.delete('period');return url;}
+function runAutoSave({keepalive=false}={}){
+  if(!canAutoSave()||!dirty||busy||savePromise)return savePromise||Promise.resolve(false);
+  const target=data.drafts.find(d=>d.periodId===report.id);if(!target)return Promise.resolve(false);
+  const snapshotSeq=editSeq;
+  const payload={periodId:target.periodId,version:target.version,answers:structuredClone(report.answers),activities:structuredClone(report.activities)};
+  const useKeepalive=keepalive&&JSON.stringify(payload).length<60000;
+  setAutoSaveStatus('saving','Menyimpan otomatis...');
+  savePromise=(async()=>{
+    try{
+      const result=await api('drafts','PUT',payload,useKeepalive?{keepalive:true}:undefined);
+      Object.assign(target,result.draft);
+      if(editSeq===snapshotSeq){
+        report.answers={...result.draft.answers};report.activities=result.draft.activities;savedSeq=snapshotSeq;dirty=false;
+        setAutoSaveStatus('saved','Tersimpan otomatis · '+formatTimeNow());
+      }else{
+        setAutoSaveStatus('pending','Menyimpan perubahan terbaru...');
+      }
+      refreshDeleteButton();return true;
+    }catch(error){
+      if([401,403,409].includes(error?.status)){
+        autoSaveDisabled=true;
+        setAutoSaveStatus('error','Auto-save berhenti: '+(error.message||'konflik atau sesi berakhir.'));
+        if(error.status===409)toast(error.message);
+      }else{
+        setAutoSaveStatus('error','Gagal simpan otomatis — gunakan tombol Simpan Draft.');
+      }
+      return false;
+    }finally{
+      savePromise=null;
+      if(editSeq!==savedSeq&&canAutoSave()&&!autoSaveTimer&&!busy)scheduleAutoSave(800);
+    }
+  })();
+  return savePromise;
+}
+async function flushAutoSave(){
+  if(data?.page!=='report')return;
+  clearTimeout(autoSaveTimer);autoSaveTimer=null;
+  if(savePromise)await savePromise;
+  if(dirty&&canAutoSave()&&!busy)await runAutoSave();
+}
 async function save(clear=false){
   if(busy||!report)return false;if(data.preview){toast('Pratinjau hanya baca. Penyimpanan memakai PostgreSQL setelah login.');return false;}
-  const target=data.drafts.find(d=>d.periodId===report.id);if(!target)throw new Error('Periode tidak ditemukan. Buka ulang laporan.');
+  clearTimeout(autoSaveTimer);autoSaveTimer=null;
   busy=true;document.body.setAttribute('aria-busy','true');lockedElements=$$('#portal-main fieldset,#portal-main button').map(el=>[el,el.disabled]);lockedElements.forEach(([el])=>el.disabled=true);
   try{
+    if(savePromise)await savePromise;
+    const target=data.drafts.find(d=>d.periodId===report.id);if(!target)throw new Error('Periode tidak ditemukan. Buka ulang laporan.');
     const result=await api('drafts',clear?'DELETE':'PUT',clear?{periodId:target.periodId,version:target.version}:{periodId:target.periodId,version:target.version,answers:report.answers,activities:report.activities});
-    Object.assign(target,result.draft);report.answers={...result.draft.answers};report.activities=result.draft.activities;dirty=false;
-    if(clear){$('#delete-draft-title')?.closest('dialog').close();await changeSection(section);}
+    Object.assign(target,result.draft);report.answers={...result.draft.answers};report.activities=result.draft.activities;savedSeq=editSeq;dirty=false;autoSaveDisabled=false;
+    if(clear){$('#delete-draft-title')?.closest('dialog').close();setAutoSaveStatus('idle','Auto-save aktif');await changeSection(section);}
+    else setAutoSaveStatus('saved','Tersimpan · '+formatTimeNow());
     toast(clear?'Draft berhasil dihapus':'Draf berhasil disimpan ke PostgreSQL.');return true;
   }finally{busy=false;document.body.removeAttribute('aria-busy');lockedElements.forEach(([el,disabled])=>{if(el.isConnected)el.disabled=disabled;});refreshDeleteButton();}
 }
@@ -70,7 +141,7 @@ async function changeSection(next, scroll = true){
   const url=new URL(location.href);next=Math.max(0,Math.min(data.sections.length-1,Number(next)));url.searchParams.set('section',String(next));
   const response=await fetch(url,{cache:'no-store'});if(!response.ok)throw new Error('Gagal membuka bagian laporan.');
   const doc=new DOMParser().parseFromString(await response.text(),'text/html');const main=$('#portal-main',doc);if(!main)throw new Error('Sesi berakhir. Muat ulang halaman.');
-  $('#portal-main').replaceWith(main);history.replaceState({},'',url);section=next;hydrateAnswers();if(scroll)window.scrollTo({top:0,behavior:'smooth'});
+  $('#portal-main').replaceWith(main);history.replaceState({},'',url);section=next;hydrateAnswers();renderAutoSaveStatus();if(scroll)window.scrollTo({top:0,behavior:'smooth'});
 }
 function hydrateAnswers(){if(!report||data.page!=='report')return;
   $$('[data-question]').forEach(input=>{const value=report.answers[input.dataset.question];if(input.type==='radio')input.checked=value===input.value;else if(input.type==='checkbox')input.checked=Array.isArray(value)&&value.includes(input.value);else input.value=typeof value==='string'?value:'';});
@@ -122,9 +193,9 @@ document.addEventListener('input',event=>{
       if (!hasOther(values)) delete report.answers[key+'__other'];
       hydrateAnswers();
     }else report.answers[key]=input.value;
-    dirty=true;refreshChoices();
+    markDirty(input.type==='checkbox'?800:1500);refreshChoices();
   }
-  if(input.dataset.activity&&report){const activity=report.activities.find(a=>a.id===input.dataset.activity);if(activity){activity[input.dataset.field]=input.value;dirty=true;}}
+  if(input.dataset.activity&&report){const activity=report.activities.find(a=>a.id===input.dataset.activity);if(activity){activity[input.dataset.field]=input.value;markDirty(1500);}}
 });
 document.addEventListener('change',event=>{const el=event.target;if(el.dataset.action==='filter-year'){const u=new URL(location.href);u.searchParams.set('year',el.value);location.href=u;}
   if(el.dataset.action==='select-receipt'){const card=el.closest('section');$('[data-action=receipt-dialog]',card).disabled=!el.checked;}
@@ -142,7 +213,7 @@ document.addEventListener('click',async event=>{
    if (!hasOther(report.answers[key])) delete report.answers[key+'__other'];
    const other=document.querySelector('[data-question="'+CSS.escape(key+'__other')+'"]');
    if (other && !hasOther(report.answers[key])) other.value='';
-   dirty=true;
+   markDirty(800);
    refreshChoices();
    return;
  }
@@ -150,7 +221,7 @@ document.addEventListener('click',async event=>{
  event.preventDefault();try{
   if(button.dataset.nav){const page=button.dataset.nav;let period=button.dataset.period;
     if(page==='report'&&!period){period=data.drafts.find(d=>d.isOpen)?.periodId;if(!period){toast('Belum ada periode laporan yang dibuka.');return;}}
-    location.href=destination(page,period);return;
+    await flushAutoSave();location.href=destination(page,period);return;
   }
   if(button.dataset.section!==undefined){await navigateSection(Number(button.dataset.section));return;}
   switch(button.dataset.action){
@@ -160,7 +231,7 @@ document.addEventListener('click',async event=>{
    case 'notifications':await headerPanel('notifications');break;
    case 'account-menu':await headerPanel('account');break;
    case 'logout':await api('logout','POST',{});location.href='/';break;
-   case 'back':location.href=destination(data.page==='report'?'dashboard':data.user.role==='awardee'?'recap':data.user.role==='coordinator'?'awardees':'monitoring');break;
+   case 'back':await flushAutoSave();location.href=destination(data.page==='report'?'dashboard':data.user.role==='awardee'?'recap':data.user.role==='coordinator'?'awardees':'monitoring');break;
    case 'save-draft':await save();break;
    case 'next-section':await navigateSection(section+1,true);break;
    case 'previous-section':await navigateSection(section-1);break;
@@ -171,10 +242,10 @@ document.addEventListener('click',async event=>{
    case 'confirm-receipt':if(data.preview){toast('Konfirmasi ini hanya simulasi pada versi asal.');button.closest('dialog').close();break;}await api('receipt','POST',{periodId:data.period.id});location.reload();break;
    case 'add-activity':{
      if(report.activities.length>=30)throw new Error('Maksimal 30 kegiatan.');const id='activity-'+crypto.randomUUID();
-     const activity={id,name:'',type:'',role:'',description:'',evidence:''};report.activities.push(activity);dirty=true;
+     const activity={id,name:'',type:'',role:'',description:'',evidence:''};report.activities.push(activity);markDirty(800);
      renderActivities();refreshDeleteButton();break;
    }
-   case 'remove-activity':report.activities=report.activities.filter(a=>a.id!==button.dataset.activity);renderActivities();refreshDeleteButton();dirty=true;break;
+   case 'remove-activity':report.activities=report.activities.filter(a=>a.id!==button.dataset.activity);renderActivities();refreshDeleteButton();markDirty(800);break;
    case 'print':window.open('/export.php?period='+encodeURIComponent(data.period.id),'_blank','noopener');break;
    case 'edit-review':{const u=new URL(location.href);u.searchParams.set('edit','1');location.href=u;break;}
    case 'review-section':{const editor=$$('[data-review-editor]').find(e=>e.dataset.reviewEditor===button.dataset.target);editor.hidden=!editor.hidden;break;}
@@ -204,8 +275,10 @@ document.addEventListener('click',async event=>{
 $('#menu-backdrop')?.addEventListener('click',()=>{$('aside').removeAttribute('data-mobile-open');$('#menu-backdrop').hidden=true;});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('aside')?.removeAttribute('data-mobile-open');if($('#menu-backdrop'))$('#menu-backdrop').hidden=true;if($('header')?.dataset.openPanel)void headerPanel(null);}});
 document.addEventListener('pointerdown',e=>{if($('header')?.dataset.openPanel&&!e.target.closest('header .relative'))void headerPanel(null);});
-window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&dirty&&canAutoSave()&&!busy&&!savePromise){clearTimeout(autoSaveTimer);autoSaveTimer=null;void runAutoSave({keepalive:true});}});
+window.addEventListener('beforeunload',e=>{if(dirty||savePromise){e.preventDefault();e.returnValue='';}});
 hydrateAnswers();
+renderAutoSaveStatus();
 if (data?.page === 'report' && report && section > 0) {
   navigateSection(section, false, 0).catch(error => toast(error.message));
 }
