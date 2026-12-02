@@ -62,6 +62,7 @@ $GLOBALS['exclusiveOptions'] = $questions['exclusiveOptions'];
 $GLOBALS['monthNames'] = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 $GLOBALS['reviewReasons'] = ['Belum lengkap','Data tidak konsisten','Bukti tidak sesuai','Berkas tidak terbaca','Tautan tidak dapat diakses'];
 require __DIR__.'/portal.php';
+require __DIR__.'/universities.php';
 require __DIR__.'/coordinator.php';
 require __DIR__.'/khs.php';
 require __DIR__.'/render.php';
