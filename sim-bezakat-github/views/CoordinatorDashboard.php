@@ -10,6 +10,10 @@ ob_start(); ?>
     'description'=>'Pantau pengajuan dan perkembangan Awardee yang menjadi binaan Anda.'])?>
 <form method="get" data-monitoring-filter class="mb-6 flex flex-wrap items-center gap-3">
     <input type="hidden" name="page" value="dashboard">
+    <?php if(!empty($GLOBALS['preview'])): ?>
+    <input type="hidden" name="preview" value="1">
+    <input type="hidden" name="role" value="<?=h((string)($_GET['role'] ?? 'coordinator'))?>">
+    <?php endif ?>
     <label class="text-xs font-bold text-slate-700" for="monitoring-period">Periode monitoring</label>
     <select id="monitoring-period" name="monitoringPeriod" class="form-input" style="width:auto;max-width:100%" <?=$period ? '' : 'disabled'?>>
     <?php foreach($dashboard['periods'] as $item): ?>
@@ -31,7 +35,13 @@ ob_start(); ?>
 ] as [$key,$icon,$title,$note,$tone]) echo view('DashboardStat',['icon'=>$icon,'label'=>$title,'value'=>$period || $key === 'total' ? $dashboard['summary'][$key] : '—','note'=>$note,'tone'=>$tone]); ?>
 </div>
 <section class="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-    <h2 class="p-5 text-sm font-extrabold text-slate-800">Awardee Binaan</h2>
+    <div class="flex flex-wrap items-center justify-between gap-3 p-5">
+        <h2 class="text-sm font-extrabold text-slate-800">Awardee Binaan</h2>
+        <div class="flex flex-wrap items-center gap-2">
+            <a class="rounded-lg border border-slate-200 px-3 py-1.5 text-[10px] font-bold text-slate-600 hover:bg-slate-50" href="<?=h(coordinator_query_base(['page'=>'academic','monitoringPeriod'=>$periodId]))?>">Akademik &amp; KHS</a>
+            <a class="rounded-lg border border-slate-200 px-3 py-1.5 text-[10px] font-bold text-slate-600 hover:bg-slate-50" href="<?=h(coordinator_query_base(['page'=>'finance-monitoring','monitoringPeriod'=>$periodId]))?>">Keuangan Awardee</a>
+        </div>
+    </div>
     <p class="px-5 pb-3 text-[10px] text-slate-500 sm:hidden">Geser tabel ke samping untuk melihat seluruh kolom.</p>
     <div class="overflow-x-auto">
     <table class="w-full text-left text-xs" style="min-width:760px" data-awardee-table>
@@ -60,7 +70,10 @@ ob_start(); ?>
     </div>
 </section>
 <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-    <h2 class="text-sm font-extrabold text-slate-800">Tindak Lanjut</h2>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-extrabold text-slate-800">Tindak Lanjut</h2>
+        <a class="text-xs font-bold text-emerald-800 hover:text-emerald-700" href="<?=h(coordinator_query_base(['page'=>'reviews','monitoringPeriod'=>$periodId]))?>">Buka Pemeriksaan Laporan</a>
+    </div>
     <div class="mt-4 space-y-3">
     <?php foreach($tasks as $task): $row=$task['row']; ?>
         <div class="flex flex-col gap-3 rounded-xl border border-slate-100 p-4 sm:flex-row sm:items-center">

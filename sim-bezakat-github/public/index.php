@@ -22,21 +22,33 @@ try {
 }catch(Throwable $e){[$status,$message]=failure($e);if($status!==401)$GLOBALS['pageError']=$message;}
 $GLOBALS['portalData']=$data;
 ?><!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="<?=h(csrf())?>"><title>SIM-BEZAKAT</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/assets/portal.css"><link rel="stylesheet" href="/assets/native.css"><script src="/assets/portal.js" defer></script><?php if ($page === 'profile'): ?><script src="/assets/profile.js" defer></script><?php endif ?><?php if (in_array($page, ['finance','recap-detail','staff-detail','coordinator-detail','transcript'],true)): ?><script src="/assets/finance.js" defer></script><?php endif ?><?php if (!$preview && ($data['user']['role'] ?? '') === 'awardee'): ?><script src="/assets/profile-photo.js" defer></script><?php endif ?><?php if (($data['user']['role'] ?? '') === 'coordinator' && $page === 'dashboard'): ?><script src="/assets/coordinator.js" defer></script><?php endif ?><?php if (in_array($page,['transcript','coordinator-detail','staff-detail'],true)): ?><script src="/assets/khs.js" defer></script><?php endif ?></head>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="<?=h(csrf())?>"><title>SIM-BEZAKAT</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/assets/portal.css"><link rel="stylesheet" href="/assets/native.css"><script src="/assets/portal.js" defer></script><?php if ($page === 'profile'): ?><script src="/assets/profile.js" defer></script><?php endif ?><?php if (in_array($page, ['finance','recap-detail','staff-detail','coordinator-detail','transcript','academic','finance-monitoring'],true)): ?><script src="/assets/finance.js" defer></script><?php endif ?><?php if (!$preview && ($data['user']['role'] ?? '') === 'awardee'): ?><script src="/assets/profile-photo.js" defer></script><?php endif ?><?php if (($data['user']['role'] ?? '') === 'coordinator' && in_array($page, ['dashboard','reviews','academic','finance-monitoring'], true)): ?><script src="/assets/coordinator.js" defer></script><?php endif ?><?php if (in_array($page,['transcript','coordinator-detail','staff-detail','academic'],true)): ?><script src="/assets/khs.js" defer></script><?php endif ?></head>
 <body class="min-h-screen bg-white text-zinc-950 antialiased"><div id="root" tabindex="-1">
 <?php if(!$data): echo view('LoginPage'); else:
     $account=$data['user'];$state=$data['state'];$profiles=(array)$state['profiles'];$periods=$state['periods'];$activePeriod=$data['activePeriod'];
-    $allowed=$account['role']==='awardee'?['dashboard','profile','transcript','report','finance','recap','recap-detail']:['dashboard','awardees','monitoring','staff-detail','coordinator-detail','account'];
+    $allowed=$account['role']==='awardee'
+        ? ['dashboard','profile','transcript','report','finance','recap','recap-detail']
+        : ($account['role']==='coordinator'
+            ? ['dashboard','reviews','academic','finance-monitoring','awardees','monitoring','staff-detail','coordinator-detail','account']
+            : ['dashboard','awardees','monitoring','staff-detail','coordinator-detail','account']);
     if(!in_array($page,$allowed,true)){$page='forbidden';http_response_code(403);}
     $current=null;$selected=null;$profile=$profiles[$account['id']]??null;
     foreach($periods as $p){if($p['ownerId']===$account['id']&&$activePeriod&&$p['month']===$activePeriod['month']&&$p['year']===$activePeriod['year'])$current=$p;if($p['id']===($_GET['period']??''))$selected=$p;}
     if(isset($_GET['period'])&&!$selected){$page='forbidden';http_response_code(404);}
     $editing=$selected??$current;
     $GLOBALS['editingPeriod']=$editing;
+    $coordinatorDashboard=null;$coordinatorError=null;
+    if($account['role']==='coordinator'){
+        try{
+            $coordinatorDashboard=$preview
+                ? coordinator_preview_dashboard($state,$activePeriod,is_string($_GET['monitoringPeriod']??null)?$_GET['monitoringPeriod']:null)
+                : coordinator_dashboard($account,$_GET['monitoringPeriod'] ?? null);
+        }catch(Throwable $e){$coordinatorError=$e;}
+    }
 ?>
 <div class="min-h-screen bg-[#f5f6f1] text-slate-900">
 <button id="menu-backdrop" aria-label="Tutup menu" class="fixed inset-0 z-30 bg-slate-950/30 backdrop-blur-sm lg:hidden" hidden></button>
-<?=view('Sidebar',['account'=>$account,'active'=>$page,'open'=>false])?>
+<?=view('Sidebar',['account'=>$account,'active'=>$page,'open'=>false,'pendingCount'=>(int)($coordinatorDashboard['summary']['pending'] ?? 0)])?>
 <div class="lg:pl-[252px]">
 <?=view('Header',['account'=>$account,'period'=>$activePeriod])?>
 <main class="mx-auto max-w-[1480px] p-5 sm:p-7 lg:p-9" id="portal-main">
@@ -60,15 +72,28 @@ try {
         switch($page){
             case 'dashboard':
                 if ($account['role'] !== 'coordinator') { echo view('StaffDashboard',$props); break; }
-                if ($preview) {
-                    echo tag('p',['class'=>'rounded-xl bg-slate-50 p-5 text-xs text-slate-600'],['Masuk sebagai koordinator untuk melihat data binaan dari database.']);
-                    break;
-                }
-                echo view('CoordinatorDashboard',['dashboard'=>coordinator_dashboard($account,$_GET['monitoringPeriod'] ?? null)]);
+                if ($coordinatorError) throw $coordinatorError;
+                echo view('CoordinatorDashboard',['dashboard'=>$coordinatorDashboard]);
+                break;
+            case 'reviews':
+                if ($account['role'] !== 'coordinator') throw new PortalError(403,'Akses pemeriksaan laporan hanya untuk koordinator.');
+                if ($coordinatorError) throw $coordinatorError;
+                echo view('CoordinatorReviewsPage',['dashboard'=>$coordinatorDashboard]);
+                break;
+            case 'academic':
+                if ($account['role'] !== 'coordinator') throw new PortalError(403,'Akses akademik binaan hanya untuk koordinator.');
+                if ($coordinatorError) throw $coordinatorError;
+                echo view('CoordinatorAcademicPage',['dashboard'=>$coordinatorDashboard]);
+                break;
+            case 'finance-monitoring':
+                if ($account['role'] !== 'coordinator') throw new PortalError(403,'Akses keuangan binaan hanya untuk koordinator.');
+                if ($coordinatorError) throw $coordinatorError;
+                echo view('CoordinatorFinancePage',['dashboard'=>$coordinatorDashboard]);
                 break;
             case 'coordinator-detail':
-                if ($account['role'] !== 'coordinator' || $preview) throw new PortalError(403,'Akses detail tidak tersedia.');
-                $dashboard = coordinator_dashboard($account,$_GET['monitoringPeriod'] ?? null);
+                if ($account['role'] !== 'coordinator') throw new PortalError(403,'Akses detail tidak tersedia.');
+                if ($coordinatorError) throw $coordinatorError;
+                $dashboard = $coordinatorDashboard;
                 $owner = $_GET['awardee'] ?? null;
                 $row = null;
                 foreach ($dashboard['awardees'] as $item) if ($item['ownerId'] === $owner) { $row=$item; break; }
@@ -76,8 +101,9 @@ try {
                 $editing = null;
                 foreach ($periods as $item) if ($item['id'] === $row['detailId']) { $editing=$item;break; }
                 $GLOBALS['editingPeriod'] = $editing;
+                $khsList = $preview ? array_values(array_filter($state['transcripts'] ?? [], fn($t) => ($t['ownerId'] ?? '') === $row['ownerId'])) : khs_records($account,$row['ownerId']);
                 echo view('CoordinatorAwardeeDetail',array_merge($props,['dashboard'=>$dashboard,'row'=>$row,'report'=>$editing,
-                    'profile'=>$profiles[$row['ownerId']],'khs'=>khs_records($account,$row['ownerId'])]));
+                    'profile'=>$profiles[$row['ownerId']],'khs'=>$khsList]));
                 break;
             case 'awardees':case 'monitoring':echo view('AwardeeMatrix',$props);break;
             case 'staff-detail':

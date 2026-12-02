@@ -41,7 +41,7 @@ async function api(action,method='GET',body,options={}){
   const response=await fetch('/api.php?action='+encodeURIComponent(action),{...options,method,credentials:'same-origin',cache:'no-store',headers:body===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':$('meta[name="csrf-token"]').content},body:body===undefined?undefined:JSON.stringify(body)});
   const result=await response.json();if(!response.ok){const err=new Error(result.error||'Permintaan gagal.');err.status=response.status;throw err;}return result;
 }
-function destination(page,period){const url=new URL(location.href);url.searchParams.set('page',page);for(const k of ['panel','section','edit'])url.searchParams.delete(k);if(period)url.searchParams.set('period',period);else url.searchParams.delete('period');return url;}
+function destination(page,period){const url=new URL(location.href);url.searchParams.set('page',page);for(const k of ['panel','section','edit','status','q','risk','awardee','from'])url.searchParams.delete(k);if(period)url.searchParams.set('period',period);else url.searchParams.delete('period');return url;}
 function runAutoSave({keepalive=false}={}){
   if(!canAutoSave()||!dirty||busy||savePromise)return savePromise||Promise.resolve(false);
   const target=data.drafts.find(d=>d.periodId===report.id);if(!target)return Promise.resolve(false);

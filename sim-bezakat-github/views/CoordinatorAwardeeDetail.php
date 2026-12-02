@@ -6,8 +6,17 @@ $profile = profile_from($row);
 $profile['gpaValue'] = $academic['verifiedGpa'] ?? '';
 $profile['gpaType'] = 'IPK terverifikasi';
 $profile['gpaSemester'] = isset($academic['verifiedSemester']) ? 'Semester '.$academic['verifiedSemester'] : '';
+$backPage = (string)($_GET['from'] ?? 'dashboard');
+$backLabels = [
+    'dashboard' => 'Kembali ke dashboard',
+    'reviews' => 'Kembali ke Pemeriksaan Laporan',
+    'academic' => 'Kembali ke Akademik & KHS',
+    'finance-monitoring' => 'Kembali ke Keuangan Awardee',
+];
+if (!isset($backLabels[$backPage])) $backPage = 'dashboard';
+$backUrl = coordinator_query_base(['page' => $backPage, 'monitoringPeriod' => $dashboard['selectedPeriodId']]);
 ob_start(); ?>
-<a class="mb-5 inline-flex text-xs font-bold text-emerald-800" href="<?=h('/?'.http_build_query(['page'=>'dashboard','monitoringPeriod'=>$dashboard['selectedPeriodId']]))?>">Kembali ke dashboard</a>
+<a class="mb-5 inline-flex text-xs font-bold text-emerald-800" href="<?=h($backUrl)?>"><?=h($backLabels[$backPage])?></a>
 <div class="mb-6 grid gap-6 xl:grid-cols-2">
     <?=view('SnapshotCard',['profile'=>$profile,'current'=>true])?>
     <section id="akademik" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
