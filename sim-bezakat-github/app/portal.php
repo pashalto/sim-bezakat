@@ -31,10 +31,20 @@ function login(array $v): array {
     session_regenerate_id(true);$_SESSION['accountId']=(string)$r['id_akun'];$_SESSION['signedAt']=time();unset($_SESSION['csrf']);csrf();
     return public_user($r);
 }
+function awardee_photo_url(array $fields): string {
+    if (!empty($fields['photoUrl']) && is_string($fields['photoUrl'])) return $fields['photoUrl'];
+    if (empty($GLOBALS['preview']) && !empty($fields['hasPhoto']) && !empty($fields['ownerId'])) {
+        $ver = !empty($fields['photoVersion']) ? '&v='.rawurlencode((string)$fields['photoVersion']) : '';
+        return '/api.php?action=profile-photo&owner='.rawurlencode((string)$fields['ownerId']).'&raw=1'.$ver;
+    }
+    return '';
+}
 function profile_from(array $fields, array $academics=[]): array {
     $p=array_fill_keys(['ownerId','fullName','photoName','photoUrl','birthPlace','birthDate','gender','identityAddress','domicileType','domicileAddress','guardianName','guardianContact','socialMedia','university','studyProgram','studentNumber','sponsor','registrationNumber','gpaValue','gpaSemester'],'');
-    $p['gpaType']='IPK';$p['gpaHistory']=[];
+    $p['gpaType']='IPK terverifikasi';$p['gpaHistory']=[];
     foreach($fields as $k=>$v) if($v!==null) $p[$k]=$v;
+    $p['photoUrl']=awardee_photo_url($p);
+    usort($academics, static fn($a,$b)=>((int)($a['semester']??0))<=>((int)($b['semester']??0)));
     foreach($academics as $r) if((string)$r['ownerId']===(string)$p['ownerId']) {
         if(($r['verifiedGpa']??null)!==null){$p['gpaSemester']='Semester '.$r['semester'];$p['gpaHistory'][(int)$r['semester']-1]=$r['verifiedGpa'];$p['gpaValue']=number_format((float)$r['verifiedGpa'],2,',','');}
     }
@@ -60,7 +70,11 @@ function portal_session(array $user): array {
         $status=$statuses[$entry['status']]??'draft';if($status==='submitted')$status=$review['decision']['status']??$status;
         $finance=$details['financeDocuments']??[];
         foreach($finance as &$doc)if(isset($review['finance'][$doc['id']])){$fr=$review['finance'][$doc['id']];$doc['status']=$fr['status'];$doc['reason']=implode('; ',array_filter(array_column($fr['issues']??[],'reason')));}unset($doc);
-        $periods[]=['id'=>$user['role']==='awardee'?(string)$entry['periodId']:$entry['ownerId'].':'.$entry['periodId'],'reportId'=>$details['reportId']??null,'ownerId'=>(string)$entry['ownerId'],'month'=>$entry['month'],'year'=>$entry['year'],'reportStatus'=>$status,'answers'=>$entry['answers']?:new stdClass(),'activities'=>$entry['activities'],'sectionReviews'=>$review['sections']??new stdClass(),'financeDocuments'=>$finance,'reviewHistory'=>$details['reviewHistory']??[],'submittedAt'=>$details['submittedAt']??null,'profileSnapshot'=>isset($details['snapshot'])?profile_from(array_merge($details['snapshot'],['ownerId'=>$entry['ownerId']])):null];
+        $ownerProfile = $profiles[(string)$entry['ownerId']] ?? [];
+        $snapshotData = isset($details['snapshot'])
+            ? profile_from(array_merge($ownerProfile, $details['snapshot'], ['ownerId'=>$entry['ownerId']]), $overview['academics'])
+            : null;
+        $periods[]=['id'=>$user['role']==='awardee'?(string)$entry['periodId']:$entry['ownerId'].':'.$entry['periodId'],'reportId'=>$details['reportId']??null,'ownerId'=>(string)$entry['ownerId'],'month'=>$entry['month'],'year'=>$entry['year'],'reportStatus'=>$status,'answers'=>$entry['answers']?:new stdClass(),'activities'=>$entry['activities'],'evidenceImages'=>$details['evidenceImages']??[],'sectionReviews'=>$review['sections']??new stdClass(),'financeDocuments'=>$finance,'reviewHistory'=>$details['reviewHistory']??[],'submittedAt'=>$details['submittedAt']??null,'profileSnapshot'=>$snapshotData];
     }
     $user['scope']=array_map('strval',array_keys($profiles));$user['institution']=$overview['institution']??null;
     return ['user'=>$user,'state'=>['profiles'=>(object)$profiles,'periods'=>$periods,'transcripts'=>$overview['academics']],'drafts'=>$drafts,'activePeriod'=>$overview['activePeriod']];
@@ -74,7 +88,7 @@ function validate_draft(array $v): array {
     foreach($v['answers'] as $key=>$answer){
         $other=str_ends_with((string)$key,'__other');$q=$definitions[$other?substr($key,0,-7):$key]??null;
         if(!$q||($other&&!in_array('Lainnya',$q['options']??[],true)))throw new PortalError(400,'Pertanyaan tidak dikenali.');
-        if($other||in_array($q['type'],['text','textarea'],true)){
+        if($other||in_array($q['type'],['text','textarea','images'],true)){
             if(!is_string($answer)||mb_strlen($answer)>5000)throw new PortalError(400,'Teks terlalu panjang atau tidak valid.');
         }elseif($q['type']==='multi'){
             if(!is_array($answer)||!array_is_list($answer)||count($answer)>30||count(array_unique($answer,SORT_REGULAR))!==count($answer))throw new PortalError(400,'Pilihan jamak tidak valid.');
@@ -110,7 +124,11 @@ function validate_submit_input(array $v): array {
     }
     return ['periodId'=>$v['periodId'], 'version'=>$v['version'], 'confirmed'=>true, 'revisionNote'=>$note !== null ? trim($note) : ''];
 }
-function missing_report_questions(array $answers, array $sectionReviews = [], string $reportStatus = 'draft'): array {
+function missing_report_questions(array $answers, array $sectionReviews = [], string $reportStatus = 'draft', array $evidenceImages = []): array {
+    $evidenceByField = [];
+    foreach ($evidenceImages as $img) {
+        if (!empty($img['fieldKey'])) $evidenceByField[(string)$img['fieldKey']] = true;
+    }
     $missing = [];
     foreach ($GLOBALS['reportSections'] as $section) {
         if ($reportStatus === 'revision' && (($sectionReviews[$section['key']]['status'] ?? '') === 'approved')) {
@@ -122,6 +140,7 @@ function missing_report_questions(array $answers, array $sectionReviews = [], st
             $filled = match ($q['type']) {
                 'single' => is_string($value) && in_array($value, $options, true),
                 'multi' => is_array($value) && (bool)array_intersect($value, $options),
+                'images' => !empty($evidenceByField[$q['id']]) || (is_string($value) && (bool)preg_match('/[^\s\x{feff}]/u', $value)),
                 default => is_string($value) && (bool)preg_match('/[^\s\x{feff}]/u', $value),
             };
             if (!$filled) {
@@ -165,7 +184,7 @@ function submit_report(array $user, array $v): array {
     }
     $answers = json_decode(json_encode($period['answers'], JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
     $reviews = json_decode(json_encode($period['sectionReviews'], JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
-    $missing = missing_report_questions(is_array($answers) ? $answers : [], is_array($reviews) ? $reviews : [], $status);
+    $missing = missing_report_questions(is_array($answers) ? $answers : [], is_array($reviews) ? $reviews : [], $status, $period['evidenceImages'] ?? []);
     if ($missing) {
         $first = $missing[0];
         throw new PortalError(422, 'Laporan belum lengkap: '.$first['section'].', pertanyaan '.$first['number'].' ('.$first['label'].').');

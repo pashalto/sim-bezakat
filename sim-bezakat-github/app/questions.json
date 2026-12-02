@@ -452,9 +452,9 @@
         },
         {
           "id": "organization_evidence",
-          "label": "Tautan bukti keikutsertaan",
-          "type": "text",
-          "hint": "Jika belum atau tidak mengikuti, tulis “Tidak ada”."
+          "label": "Bukti dokumentasi keikutsertaan (gambar PNG/JPG)",
+          "type": "images",
+          "hint": "Unggah satu atau lebih foto dokumentasi kegiatan (PNG/JPG, maks. 2 MiB per gambar). Jika tidak mengikuti, centang Tidak ada dokumentasi gambar."
         }
       ]
     },
@@ -756,9 +756,9 @@
         },
         {
           "id": "achievement_evidence",
-          "label": "Tautan bukti pendukung",
-          "type": "text",
-          "hint": "Jika belum ada bukti, tulis “Belum ada”."
+          "label": "Bukti dokumentasi pendukung prestasi (gambar PNG/JPG)",
+          "type": "images",
+          "hint": "Unggah satu atau lebih foto sertifikat/dokumentasi (PNG/JPG, maks. 2 MiB per gambar). Jika belum ada, centang Tidak ada dokumentasi gambar."
         }
       ]
     },
@@ -790,8 +790,9 @@
         },
         {
           "id": "community_evidence",
-          "label": "Tautan bukti kegiatan bermasyarakat",
-          "type": "text"
+          "label": "Bukti dokumentasi kegiatan bermasyarakat (gambar PNG/JPG)",
+          "type": "images",
+          "hint": "Unggah satu atau lebih foto kegiatan bermasyarakat (PNG/JPG, maks. 2 MiB per gambar). Jika belum ada, centang Tidak ada dokumentasi gambar."
         },
         {
           "id": "social_project_status",
@@ -823,8 +824,9 @@
         },
         {
           "id": "social_project_evidence",
-          "label": "Tautan bukti proyek sosial",
-          "type": "text"
+          "label": "Bukti dokumentasi proyek sosial (gambar PNG/JPG)",
+          "type": "images",
+          "hint": "Unggah satu atau lebih foto dokumentasi proyek sosial (PNG/JPG, maks. 2 MiB per gambar). Jika belum ada, centang Tidak ada dokumentasi gambar."
         }
       ]
     },

@@ -85,12 +85,17 @@ function helper(string $name,mixed ...$args): mixed {
 }
 function answered_in_section(array $p, array $s): int {
     $count = 0;
+    $evidenceByField = [];
+    foreach (($p['evidenceImages'] ?? []) as $img) {
+        if (!empty($img['fieldKey'])) $evidenceByField[(string)$img['fieldKey']] = true;
+    }
     foreach ($s['questions'] as $q) {
         $value = jget($p['answers'], $q['id']);
         $options = $q['options'] ?? [];
         $filled = match ($q['type']) {
             'single' => in_array($value, $options, true),
             'multi' => is_array($value) && (bool)array_intersect($value, $options),
+            'images' => !empty($evidenceByField[$q['id']]) || (is_string($value) && preg_match('/[^\s\x{feff}]/u', $value)),
             default => is_string($value) && preg_match('/[^\s\x{feff}]/u', $value),
         };
         if ($filled && $options && in_array('Lainnya', (array)$value, true)) {

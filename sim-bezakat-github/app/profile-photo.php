@@ -4,11 +4,34 @@ declare(strict_types=1);
 const PROFILE_PHOTO_LIMIT = 2097152;
 
 function profile_photo(array $user, string $method): never {
-    if ($user['role'] !== 'awardee') throw new PortalError(403, 'Foto profil hanya tersedia untuk akun awardee.');
     if ($method === 'GET') {
-        $photo = query_one('SELECT * FROM sim_bezakat.portal_baca_foto(?)', [$user['id']]);
-        json_response(['photo'=>$photo ?: null]);
+        $owner = $_GET['owner'] ?? null;
+        if ($owner === null || $owner === '') {
+            if ($user['role'] !== 'awardee') throw new PortalError(400, 'Parameter pemilik foto wajib diisi.');
+            $owner = $user['id'];
+        }
+        if (!is_string($owner) || !preg_match('/^-?[1-9][0-9]{0,17}$/D', $owner)) {
+            throw new PortalError(400, 'ID awardee tidak valid.');
+        }
+        $photo = query_one('SELECT * FROM sim_bezakat.portal_baca_foto_awardee(?::bigint,?::bigint)', [$user['id'], $owner]);
+        if (($_GET['raw'] ?? '') === '1') {
+            if (!$photo || empty($photo['konten']) || !in_array($photo['mime'] ?? '', ['image/jpeg','image/png','image/webp'], true)) {
+                http_response_code(404);
+                exit;
+            }
+            $bytes = base64_decode(preg_replace('/\s+/', '', (string)$photo['konten']), true);
+            if ($bytes === false || $bytes === '') { http_response_code(404); exit; }
+            if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+            http_response_code(200);
+            header('Content-Type: '.$photo['mime']);
+            header('Content-Length: '.strlen($bytes));
+            header('Cache-Control: private, max-age=300');
+            echo $bytes;
+            exit;
+        }
+        json_response(['photo' => $photo ?: null]);
     }
+    if ($user['role'] !== 'awardee') throw new PortalError(403, 'Hanya awardee yang dapat mengubah foto profil miliknya.');
     if ($method !== 'POST') {
         header('Allow: GET, POST');
         throw new PortalError(405, 'Metode tidak diizinkan.');

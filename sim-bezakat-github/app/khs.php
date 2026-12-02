@@ -58,3 +58,41 @@ function khs_download(array $user): never {
 function khs_records(array $user,string $owner): array {
     return sql_json('SELECT sim_bezakat.portal_daftar_khs(?,?) AS khs',[$user['id'],$owner],'khs');
 }
+
+function validate_khs_verify(array $input): array {
+    if (array_diff(array_keys($input), ['versionId','decision','note'])
+        || !is_string($input['versionId'] ?? null) || !preg_match('/^-?[1-9][0-9]{0,17}$/D', $input['versionId'])
+        || !in_array($input['decision'] ?? null, ['approved','revision'], true)) {
+        throw new PortalError(422, 'Data verifikasi KHS tidak valid.');
+    }
+    $note = $input['note'] ?? '';
+    if (!is_string($note) || mb_strlen($note) > 1000) {
+        throw new PortalError(422, 'Catatan verifikasi maksimal 1000 karakter.');
+    }
+    $note = trim($note);
+    if ($input['decision'] === 'revision' && $note === '') {
+        throw new PortalError(422, 'Tulis catatan revisi KHS terlebih dahulu.');
+    }
+    return ['versionId'=>$input['versionId'], 'decision'=>$input['decision'], 'note'=>$note];
+}
+
+function khs_verify(array $user): never {
+    if ($user['role'] !== 'coordinator') throw new PortalError(403, 'Hanya koordinator yang dapat memverifikasi KHS.');
+    $input = validate_khs_verify(request_body());
+    $hasil = $input['decision'] === 'approved' ? 'terverifikasi' : 'perlu_revisi';
+    try {
+        $result = sql_json(
+            'SELECT sim_bezakat.portal_verifikasi_khs(?::bigint,?::bigint,?::text,?::text) AS verification',
+            [$user['id'], $input['versionId'], $hasil, $input['note'] !== '' ? $input['note'] : null],
+            'verification'
+        );
+    } catch (PDOException $e) {
+        $state = $e->errorInfo[0] ?? (string)$e->getCode();
+        if ($state === '40001') throw new PortalError(409, 'Versi KHS ini sudah diverifikasi sebelumnya.');
+        if ($state === '42501') throw new PortalError(403, 'Awardee tidak berada dalam binaan Anda.');
+        if ($state === '22023') throw new PortalError(422, 'Data verifikasi KHS tidak valid atau dokumen tidak ditemukan.');
+        if ($state === '23514') throw new PortalError(409, 'Hanya versi KHS terbaru pada semester ini yang dapat diverifikasi.');
+        throw $e;
+    }
+    json_response(['verification'=>$result]);
+}

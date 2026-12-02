@@ -22,7 +22,7 @@ try {
 }catch(Throwable $e){[$status,$message]=failure($e);if($status!==401)$GLOBALS['pageError']=$message;}
 $GLOBALS['portalData']=$data;
 ?><!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="<?=h(csrf())?>"><title>SIM-BEZAKAT</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/assets/portal.css"><link rel="stylesheet" href="/assets/native.css"><script src="/assets/portal.js" defer></script><?php if ($page === 'profile'): ?><script src="/assets/profile.js" defer></script><?php endif ?><?php if (in_array($page, ['finance','recap-detail','staff-detail','coordinator-detail','transcript','academic','finance-monitoring'],true)): ?><script src="/assets/finance.js" defer></script><?php endif ?><?php if (!$preview && ($data['user']['role'] ?? '') === 'awardee'): ?><script src="/assets/profile-photo.js" defer></script><?php endif ?><?php if (($data['user']['role'] ?? '') === 'coordinator' && in_array($page, ['dashboard','reviews','academic','finance-monitoring'], true)): ?><script src="/assets/coordinator.js" defer></script><?php endif ?><?php if (in_array($page,['transcript','coordinator-detail','staff-detail','academic'],true)): ?><script src="/assets/khs.js" defer></script><?php endif ?></head>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="<?=h(csrf())?>"><title>SIM-BEZAKAT</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/assets/portal.css"><link rel="stylesheet" href="/assets/native.css"><script src="/assets/portal.js" defer></script><?php if ($page === 'profile'): ?><script src="/assets/profile.js" defer></script><?php endif ?><?php if (in_array($page, ['finance','recap-detail','staff-detail','coordinator-detail','transcript','academic','finance-monitoring'],true)): ?><script src="/assets/finance.js" defer></script><?php endif ?><?php if (!$preview && ($data['user']['role'] ?? '') === 'awardee'): ?><script src="/assets/profile-photo.js" defer></script><?php endif ?><?php if (($data['user']['role'] ?? '') === 'coordinator' && in_array($page, ['dashboard','reviews','academic','finance-monitoring'], true)): ?><script src="/assets/coordinator.js" defer></script><?php endif ?><?php if (in_array($page,['transcript','coordinator-detail','staff-detail','academic'],true)): ?><script src="/assets/khs.js" defer></script><?php endif ?><?php if (in_array($page,['report','recap-detail','staff-detail','coordinator-detail'],true)): ?><script src="/assets/evidence.js" defer></script><?php endif ?></head>
 <body class="min-h-screen bg-white text-zinc-950 antialiased"><div id="root" tabindex="-1">
 <?php if(!$data): echo view('LoginPage'); else:
     $account=$data['user'];$state=$data['state'];$profiles=(array)$state['profiles'];$periods=$state['periods'];$activePeriod=$data['activePeriod'];
@@ -109,7 +109,7 @@ try {
             case 'staff-detail':
                 if ($selected) {
                     echo view('StaffPeriodDetail',array_merge($props,['period'=>$selected,'profile'=>$profiles[$selected['ownerId']],'persistReview'=>true]));
-                    echo view('KhsRecords',['transcripts'=>$preview ? [] : khs_records($account,$selected['ownerId'])]);
+                    echo view('KhsRecords',['transcripts'=>$preview ? [] : khs_records($account,$selected['ownerId']),'canVerify'=>!$preview && $account['role']==='coordinator']);
                 } else echo view('AccessDenied');
                 break;
             case 'account':echo view('StaffAccountPage',$props);break;
@@ -130,4 +130,14 @@ try {
 <template id="activity-template"><?=view('ActivityEditor',['activities'=>[['id'=>'__new__','name'=>'','type'=>'','role'=>'','description'=>'','evidence'=>'']],'disabled'=>false])?></template>
 <script type="application/json" id="portal-data"><?=json_encode(['user'=>$account,'page'=>$page,'period'=>$editing,'drafts'=>$data['drafts'],'sections'=>$GLOBALS['reportSections'],'exclusiveOptions'=>$GLOBALS['exclusiveOptions'],'preview'=>$preview],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_THROW_ON_ERROR)?></script>
 <?php endif; ?>
-</div><div id="toast" role="status" class="fixed right-5 top-5 z-[70] max-w-sm rounded-2xl border border-emerald-200 bg-white px-4 py-3 text-xs font-semibold text-slate-700 shadow-xl" hidden></div></body></html>
+</div>
+<dialog id="evidence-lightbox-dialog" aria-labelledby="evidence-lightbox-title" class="fixed inset-0 m-auto w-[calc(100%_-_2rem)] max-w-3xl rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 shadow-xl backdrop:bg-slate-900/70">
+    <div class="mb-3 flex items-center justify-between gap-3">
+        <p id="evidence-lightbox-title" data-lightbox-title class="truncate text-xs font-extrabold text-slate-800">Dokumentasi</p>
+        <button type="button" data-action="close-dialog" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-extrabold text-slate-600 hover:bg-slate-50">Tutup</button>
+    </div>
+    <div class="flex max-h-[75vh] items-center justify-center overflow-auto rounded-xl bg-slate-100 p-2">
+        <img data-lightbox-img src="" alt="Pratinjau dokumentasi" class="max-h-[70vh] w-auto rounded-lg object-contain">
+    </div>
+</dialog>
+<div id="toast" role="status" class="fixed right-5 top-5 z-[70] max-w-sm rounded-2xl border border-emerald-200 bg-white px-4 py-3 text-xs font-semibold text-slate-700 shadow-xl" hidden></div></body></html>

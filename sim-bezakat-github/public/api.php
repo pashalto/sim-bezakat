@@ -19,6 +19,10 @@ try{
         if ($method !== 'GET') { header('Allow: GET'); throw new PortalError(405,'Gunakan GET.'); }
         khs_download($user);
     }
+    if ($action === 'khs-verify') {
+        if ($method !== 'POST') { header('Allow: POST'); throw new PortalError(405,'Gunakan POST.'); }
+        khs_verify($user);
+    }
     if ($action === 'coordinator-dashboard') {
         if ($method !== 'GET') { header('Allow: GET'); throw new PortalError(405, 'Gunakan GET.'); }
         json_response(coordinator_dashboard($user, $_GET['monitoringPeriod'] ?? null));
@@ -35,6 +39,10 @@ try{
     if ($action === 'profile-photo') {
         require dirname(__DIR__).'/app/profile-photo.php';
         profile_photo($user, $method);
+    }
+    if ($action === 'report-evidence') {
+        require dirname(__DIR__).'/app/evidence.php';
+        report_evidence($user, $method);
     }
     if ($action === 'finance-upload' || $action === 'finance-download' || $action === 'finance-delete') {
         require dirname(__DIR__).'/app/finance.php';

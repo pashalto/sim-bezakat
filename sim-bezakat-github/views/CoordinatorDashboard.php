@@ -54,7 +54,7 @@ ob_start(); ?>
         <tbody class="divide-y divide-slate-100">
         <?php foreach($dashboard['awardees'] as $row): ?>
         <tr data-owner="<?=h($row['ownerId'])?>">
-            <td class="px-5 py-4"><p class="font-extrabold text-slate-800"><?=h($row['fullName'])?></p><p class="mt-1 text-[10px] text-slate-500"><?=h($row['registrationNumber'])?></p></td>
+            <td class="px-5 py-4"><div class="flex items-center gap-3"><?=view('Avatar',['name'=>$row['fullName'],'photoUrl'=>awardee_photo_url($row),'size'=>'small'])?><div><p class="font-extrabold text-slate-800"><?=h($row['fullName'])?></p><p class="mt-1 text-[10px] text-slate-500"><?=h($row['registrationNumber'])?></p></div></div></td>
             <td class="px-5 py-4"><p><?=h($row['university'])?></p><p class="mt-1 text-[10px] text-slate-500">Beasiswa <?=h($row['scholarshipStatus'])?><?=$row['accountActive']?'':' · Akun nonaktif'?></p></td>
             <td class="px-5 py-4"><span class="font-semibold text-emerald-800"><?=h(coordinator_status($row))?></span></td>
             <td class="px-5 py-4">

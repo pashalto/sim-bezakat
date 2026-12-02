@@ -53,6 +53,48 @@ document.addEventListener('submit', async event => {
 });
 
 document.addEventListener('click', async event => {
+  const openRevise = event.target.closest('[data-khs-revise-open]');
+  if (openRevise) {
+    const box = openRevise.closest('[data-khs-verify-box]');
+    const form = box?.querySelector('[data-khs-revise-form]');
+    if (form) { form.hidden = !form.hidden; if (!form.hidden) form.querySelector('[data-khs-revise-note]')?.focus(); }
+    return;
+  }
+  const cancelRevise = event.target.closest('[data-khs-revise-cancel]');
+  if (cancelRevise) {
+    const form = cancelRevise.closest('[data-khs-revise-form]');
+    if (form) form.hidden = true;
+    return;
+  }
+  const approveBtn = event.target.closest('[data-khs-approve]');
+  const reviseBtn = event.target.closest('[data-khs-revise-submit]');
+  if ((approveBtn || reviseBtn) && !(approveBtn || reviseBtn).disabled) {
+    const btn = approveBtn || reviseBtn;
+    const versionId = approveBtn ? approveBtn.dataset.khsApprove : reviseBtn.dataset.khsReviseSubmit;
+    const decision = approveBtn ? 'approved' : 'revision';
+    const box = btn.closest('[data-khs-verify-box]');
+    const note = reviseBtn ? (box?.querySelector('[data-khs-revise-note]')?.value || '').trim() : '';
+    if (decision === 'revision' && !note) {
+      toast('Tulis catatan revisi KHS terlebih dahulu.');
+      box?.querySelector('[data-khs-revise-note]')?.focus();
+      return;
+    }
+    const buttons = box ? [...box.querySelectorAll('button')] : [btn];
+    buttons.forEach(b => b.disabled = true);
+    try {
+      await financeRequest('/api.php?action=khs-verify', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content},
+        body: JSON.stringify({versionId, decision, note}),
+      });
+      toast(decision === 'approved' ? 'KHS berhasil diverifikasi dan IPK profil diperbarui.' : 'Permintaan revisi KHS berhasil dikirim.');
+      location.reload();
+    } catch (error) {
+      toast(error.message || 'Gagal memproses verifikasi KHS.');
+      buttons.forEach(b => b.disabled = false);
+    }
+    return;
+  }
   const button = event.target.closest('[data-khs-download]');
   if (!button || button.disabled) return;
   button.disabled = true;

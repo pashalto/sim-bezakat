@@ -101,8 +101,13 @@ ob_start(); ?>
         ?>
             <tr>
                 <td class="px-5 py-4">
-                    <p class="font-extrabold text-slate-800"><?=h($row['fullName'])?></p>
-                    <p class="mt-1 text-[10px] text-slate-500"><?=h($row['registrationNumber'])?></p>
+                    <div class="flex items-center gap-3">
+                        <?=view('Avatar', ['name' => $row['fullName'], 'photoUrl' => awardee_photo_url($row), 'size' => 'small'])?>
+                        <div>
+                            <p class="font-extrabold text-slate-800"><?=h($row['fullName'])?></p>
+                            <p class="mt-1 text-[10px] text-slate-500"><?=h($row['registrationNumber'])?></p>
+                        </div>
+                    </div>
                 </td>
                 <td class="px-5 py-4">
                     <p class="text-slate-700"><?=h($row['university'])?></p>

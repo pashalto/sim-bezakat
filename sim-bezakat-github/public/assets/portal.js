@@ -190,6 +190,9 @@ function missingAnswer(q) {
     if (!Array.isArray(value) || !value.some(option => q.options.includes(option))) return q.id;
   } else if (q.type === 'single') {
     if (!q.options.includes(value)) return q.id;
+  } else if (q.type === 'images') {
+    const hasImages = Array.isArray(report.evidenceImages) && report.evidenceImages.some(img => img.fieldKey === q.id);
+    if (!hasImages && (typeof value !== 'string' || !value.trim())) return q.id;
   } else if (typeof value !== 'string' || !value.trim()) return q.id;
   if (q.options && hasOther(value) && !report.answers[q.id+'__other']?.trim()) return q.id+'__other';
   return null;
@@ -230,18 +233,20 @@ async function changeSection(next, scroll = true){
 }
 function hydrateAnswers(){if(!report||data.page!=='report')return;
   $$('[data-question]').forEach(input=>{const value=report.answers[input.dataset.question];if(input.type==='radio')input.checked=value===input.value;else if(input.type==='checkbox')input.checked=Array.isArray(value)&&value.includes(input.value);else input.value=typeof value==='string'?value:'';});
-  renderActivities();refreshChoices();
+  renderActivities();refreshChoices();document.dispatchEvent(new Event('portal:report-rendered'));
 }
-function refreshDeleteButton(){if(!report||data?.page!=='report')return;const has=report.activities.length>0||Object.values(report.answers).some(v=>Array.isArray(v)?v.length>0:String(v||'').trim());const target=data.drafts.find(d=>d.periodId===report.id);$$('[data-action=delete-dialog],[data-action=clear-draft]').forEach(button=>button.disabled=busy||!has||!target?.isOpen||report.reportStatus!=='draft'||!!report.submittedAt);}
+function refreshDeleteButton(){if(!report||data?.page!=='report')return;const has=report.activities.length>0||(report.evidenceImages||[]).length>0||Object.values(report.answers).some(v=>Array.isArray(v)?v.length>0:String(v||'').trim());const target=data.drafts.find(d=>d.periodId===report.id);$$('[data-action=delete-dialog],[data-action=clear-draft]').forEach(button=>button.disabled=busy||!has||!target?.isOpen||report.reportStatus!=='draft'||!!report.submittedAt);}
 function renderActivities(){const add=$('[data-action=add-activity]');if(!add)return;const container=add.closest('.rounded-2xl');
   $$('[data-activity-card]',container).forEach(el=>el.remove());$$(':scope > p,:scope > div.mt-5',container).forEach(el=>el.remove());
   const list=document.createElement('div');list.className='mt-5 space-y-4';list.dataset.activitiesList='1';
   for(const [index,activity] of report.activities.entries()){
     const wrapper=document.createElement('div');wrapper.innerHTML=$('#activity-template').innerHTML;
     const card=$('[data-activity-card]',wrapper);card.dataset.activityCard=activity.id;$$('[data-activity]',card).forEach(el=>el.dataset.activity=activity.id);$('p',card).textContent='Kegiatan '+(index+1);
-    $$('[data-field]',card).forEach(input=>{input.value=activity[input.dataset.field]||'';input.disabled=add.disabled;});if(add.disabled)$$('button',card).forEach(b=>b.remove());list.append(card);
+    const uploader=$('[data-evidence-uploader]',card);if(uploader){uploader.dataset.fieldKey='activity:'+activity.id;uploader.dataset.locked=add.disabled?'1':'0';if(add.disabled)uploader.querySelector('label')?.remove();}
+    $$('[data-field]',card).forEach(input=>{input.value=activity[input.dataset.field]||'';input.disabled=add.disabled;});if(add.disabled)$$('[data-action=remove-activity]',card).forEach(b=>b.remove());list.append(card);
   }
   if(!report.activities.length){const p=document.createElement('p');p.className='mt-5 rounded-xl bg-white p-4 text-center text-[10px] text-slate-400';p.textContent='Belum ada kegiatan tambahan.';container.append(p);}else container.append(list);
+  document.dispatchEvent(new Event('portal:report-rendered'));
 }
 function refreshChoices(){
   $$('[data-question][type=radio], [data-question][type=checkbox]').forEach(input=>{const label=input.closest('label');if(!label)return;label.classList.toggle('border-emerald-400',input.checked);label.classList.toggle('bg-emerald-50',input.checked);label.classList.toggle('text-emerald-900',input.checked);label.classList.toggle('border-slate-200',!input.checked);label.classList.toggle('text-slate-600',!input.checked);});
