@@ -167,6 +167,37 @@ function coordinator_finance_summary(array $dashboard): array {
     return $summary;
 }
 
+function coordinator_dashboard_metrics(array $dashboard): array {
+    $summary = $dashboard['summary'] ?? [];
+    $seen = [];
+    $total = 0; $active = 0; $inactive = 0; $submitted = 0; $notSubmitted = 0; $empty = 0; $draft = 0; $pending = 0;
+    foreach (($dashboard['awardees'] ?? []) as $row) {
+        $ownerId = (string)($row['ownerId'] ?? '');
+        if ($ownerId !== '' && isset($seen[$ownerId])) continue;
+        if ($ownerId !== '') $seen[$ownerId] = true;
+        $total++;
+        $isActive = array_key_exists('isActive', $row)
+            ? (bool)$row['isActive']
+            : (!empty($row['accountActive']) && (($row['scholarshipStatus'] ?? 'aktif') !== 'nonaktif'));
+        if ($isActive) $active++; else $inactive++;
+        if (!empty($row['hasSubmitted'])) $submitted++; else $notSubmitted++;
+        $st = (string)($row['status'] ?? 'empty');
+        if ($st === 'empty') $empty++;
+        elseif ($st === 'draf') $draft++;
+        if (!empty($row['needsReview'])) $pending++;
+    }
+    return [
+        'total' => isset($summary['total']) ? (int)$summary['total'] : $total,
+        'active' => isset($summary['active']) ? (int)$summary['active'] : $active,
+        'inactive' => isset($summary['inactive']) ? (int)$summary['inactive'] : $inactive,
+        'submitted' => isset($summary['submitted']) ? (int)$summary['submitted'] : $submitted,
+        'notSubmitted' => isset($summary['notSubmitted']) ? (int)$summary['notSubmitted'] : $notSubmitted,
+        'empty' => isset($summary['empty']) ? (int)$summary['empty'] : $empty,
+        'draft' => isset($summary['draft']) ? (int)$summary['draft'] : $draft,
+        'pending' => isset($summary['pending']) ? (int)$summary['pending'] : $pending,
+    ];
+}
+
 function coordinator_preview_dashboard(array $state, ?array $activePeriod, ?string $selectedPeriod): array {
     $periodsMap = [];
     foreach (($state['periods'] ?? []) as $p) {
@@ -227,8 +258,9 @@ function coordinator_preview_dashboard(array $state, ?array $activePeriod, ?stri
             'studyProgram' => (string)($profile['studyProgram'] ?? ''),
             'studyLevel' => (string)($profile['studyLevel'] ?? 'S1'),
             'sponsor' => (string)($profile['sponsor'] ?? ''),
-            'scholarshipStatus' => 'aktif',
-            'accountActive' => true,
+            'scholarshipStatus' => (string)($profile['scholarshipStatus'] ?? 'aktif'),
+            'accountActive' => array_key_exists('accountActive', $profile) ? (bool)$profile['accountActive'] : true,
+            'isActive' => (array_key_exists('accountActive', $profile) ? (bool)$profile['accountActive'] : true) && ((string)($profile['scholarshipStatus'] ?? 'aktif') !== 'nonaktif'),
             'reportId' => $match['reportId'] ?? ($match['id'] ?? null),
             'detailId' => $match['id'] ?? null,
             'hasSubmitted' => $hasSubmitted,
@@ -242,7 +274,10 @@ function coordinator_preview_dashboard(array $state, ?array $activePeriod, ?stri
         ];
     }
     usort($awardees, static fn($a, $b) => [$a['fullName'], $a['ownerId']] <=> [$b['fullName'], $b['ownerId']]);
+    $activeCount = count(array_filter($awardees, static fn($r) => !empty($r['isActive'])));
     $submitted = count(array_filter($awardees, static fn($r) => $r['hasSubmitted']));
+    $emptyCount = count(array_filter($awardees, static fn($r) => $r['status'] === 'empty'));
+    $draftCount = count(array_filter($awardees, static fn($r) => $r['status'] === 'draf'));
     $pending = count(array_filter($awardees, static fn($r) => $r['needsReview']));
     return [
         'activePeriodId' => $activeId,
@@ -251,8 +286,12 @@ function coordinator_preview_dashboard(array $state, ?array $activePeriod, ?stri
         'periods' => $periods,
         'summary' => [
             'total' => count($awardees),
+            'active' => $activeCount,
+            'inactive' => count($awardees) - $activeCount,
             'submitted' => $submitted,
             'notSubmitted' => count($awardees) - $submitted,
+            'empty' => $emptyCount,
+            'draft' => $draftCount,
             'pending' => $pending,
         ],
         'awardees' => $awardees,

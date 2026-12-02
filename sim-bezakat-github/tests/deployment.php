@@ -27,7 +27,7 @@ try{
     $config=json_decode(file_get_contents(ROOT.'/vercel.json'),true,512,JSON_THROW_ON_ERROR);
     deployment_assert($config['functions']['api/index.php']['runtime']==='vercel-php@0.9.0','PHP runtime is version pinned');
     deployment_assert($config['framework']===null&&$config['outputDirectory']==='.'&&$config['buildCommand']==='','no Next.js preset/build');
-    foreach(['/','/index.php','/api.php','/api/portal/login','/api/portal/drafts','/export.php','/assets/portal.css','/favicon.svg'] as $path){
+    foreach(['/','/index.php','/api.php','/api/portal/login','/api/portal/drafts','/api/portal/submit','/export.php','/assets/portal.css','/favicon.svg'] as $path){
         $route=null;foreach($config['routes'] as $candidate)if(preg_match('~^'.$candidate['src'].'$~D',$path)){$route=$candidate;break;}
         deployment_assert(isset($route['dest']),'explicit route '.$path);
     }

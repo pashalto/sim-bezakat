@@ -97,6 +97,116 @@ function write_draft(array $user,array $v,bool $clear=false): mixed {
     validate_draft($v);
     return sql_json('SELECT sim_bezakat.portal_simpan_draf(?,?,?,?::jsonb,?::jsonb) AS draft',[$user['id'],$v['periodId'],$v['version'],json_encode((object)$v['answers'],JSON_THROW_ON_ERROR),json_encode($v['activities'],JSON_THROW_ON_ERROR)],'draft');
 }
+function validate_submit_input(array $v): array {
+    if (array_diff(array_keys($v), ['periodId','version','confirmed','revisionNote']) || !valid_target($v)) {
+        throw new PortalError(400, 'Permintaan pengajuan laporan tidak valid.');
+    }
+    if (($v['confirmed'] ?? null) !== true) {
+        throw new PortalError(422, 'Centang pernyataan kebenaran data sebelum mengirim laporan.');
+    }
+    $note = $v['revisionNote'] ?? null;
+    if ($note !== null && (!is_string($note) || mb_strlen($note) > 2000)) {
+        throw new PortalError(422, 'Catatan perbaikan maksimal 2000 karakter.');
+    }
+    return ['periodId'=>$v['periodId'], 'version'=>$v['version'], 'confirmed'=>true, 'revisionNote'=>$note !== null ? trim($note) : ''];
+}
+function missing_report_questions(array $answers, array $sectionReviews = [], string $reportStatus = 'draft'): array {
+    $missing = [];
+    foreach ($GLOBALS['reportSections'] as $section) {
+        if ($reportStatus === 'revision' && (($sectionReviews[$section['key']]['status'] ?? '') === 'approved')) {
+            continue;
+        }
+        foreach ($section['questions'] as $index => $q) {
+            $value = $answers[$q['id']] ?? null;
+            $options = $q['options'] ?? [];
+            $filled = match ($q['type']) {
+                'single' => is_string($value) && in_array($value, $options, true),
+                'multi' => is_array($value) && (bool)array_intersect($value, $options),
+                default => is_string($value) && (bool)preg_match('/[^\s\x{feff}]/u', $value),
+            };
+            if (!$filled) {
+                $missing[] = ['section'=>$section['label'], 'number'=>$index + 1, 'field'=>$q['id'], 'label'=>$q['label']];
+                continue;
+            }
+            if ($options && in_array('Lainnya', (array)$value, true)) {
+                $other = $answers[$q['id'].'__other'] ?? null;
+                if (!is_string($other) || !preg_match('/[^\s\x{feff}]/u', $other)) {
+                    $missing[] = ['section'=>$section['label'], 'number'=>$index + 1, 'field'=>$q['id'].'__other', 'label'=>'Keterangan Lainnya · '.$q['label']];
+                }
+            }
+        }
+    }
+    return $missing;
+}
+function submit_report(array $user, array $v): array {
+    if ($user['role'] !== 'awardee') throw new PortalError(403, 'Hanya awardee dapat mengajukan laporan miliknya.');
+    $input = validate_submit_input($v);
+    $session = portal_session($user);
+    $draft = null;
+    foreach ($session['drafts'] as $d) {
+        if ((string)$d['periodId'] === $input['periodId']) { $draft = $d; break; }
+    }
+    if (!$draft) throw new PortalError(404, 'Periode laporan tidak ditemukan atau di luar cakupan akun.');
+    $period = null;
+    foreach ($session['state']['periods'] as $p) {
+        if ((string)$p['id'] === $input['periodId']) { $period = $p; break; }
+    }
+    if (!$period) throw new PortalError(404, 'Data laporan tidak ditemukan.');
+    $status = $period['reportStatus'];
+    if ($status === 'draft') {
+        if (empty($draft['isOpen'])) throw new PortalError(409, 'Periode pengumpulan laporan belum dibuka atau sudah ditutup.');
+    } elseif ($status === 'revision') {
+        if ($input['revisionNote'] === '') throw new PortalError(422, 'Catatan perbaikan wajib diisi saat mengirim ulang revisi.');
+    } else {
+        throw new PortalError(409, 'Laporan sudah diajukan atau terkunci.');
+    }
+    if ((int)$draft['version'] !== $input['version']) {
+        throw new PortalError(409, 'Draf sudah berubah di sesi lain. Muat ulang halaman sebelum mengirim laporan.');
+    }
+    $answers = json_decode(json_encode($period['answers'], JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
+    $reviews = json_decode(json_encode($period['sectionReviews'], JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
+    $missing = missing_report_questions(is_array($answers) ? $answers : [], is_array($reviews) ? $reviews : [], $status);
+    if ($missing) {
+        $first = $missing[0];
+        throw new PortalError(422, 'Laporan belum lengkap: '.$first['section'].', pertanyaan '.$first['number'].' ('.$first['label'].').');
+    }
+    $hasCurrentFinance = false;
+    foreach (($period['financeDocuments'] ?? []) as $doc) {
+        if (($doc['category'] ?? '') === 'current') { $hasCurrentFinance = true; break; }
+    }
+    if (!$hasCurrentFinance) {
+        throw new PortalError(422, 'Dokumen keuangan periode berjalan (LPJ) wajib diunggah terlebih dahulu di menu Keuangan.');
+    }
+    try {
+        $result = sql_json(
+            'SELECT sim_bezakat.portal_ajukan_laporan(?::bigint,?::bigint,?::integer,?::boolean,?::text) AS submission',
+            [$user['id'], $input['periodId'], (string)$input['version'], 'true', $input['revisionNote'] !== '' ? $input['revisionNote'] : null],
+            'submission'
+        );
+    } catch (PDOException $e) {
+        $state = $e->errorInfo[0] ?? (string)$e->getCode();
+        $msg = $e->getMessage();
+        if ($state === '40001') throw new PortalError(409, 'Draf sudah berubah di sesi lain. Muat ulang halaman sebelum mengirim laporan.');
+        if ($state === '42501') throw new PortalError(403, 'Akun tidak mempunyai akses untuk mengajukan laporan ini.');
+        if ($state === '22023') {
+            if (str_contains($msg, 'Catatan perbaikan')) throw new PortalError(422, 'Catatan perbaikan wajib diisi saat mengirim ulang revisi.');
+            if (str_contains($msg, 'Pernyataan')) throw new PortalError(422, 'Centang pernyataan kebenaran data sebelum mengirim laporan.');
+            throw new PortalError(422, 'Data pengajuan laporan tidak valid.');
+        }
+        if ($state === '23514') {
+            if (str_contains($msg, 'Berkas keuangan')) throw new PortalError(422, 'Dokumen keuangan periode berjalan (LPJ) wajib diunggah terlebih dahulu di menu Keuangan.');
+            if (str_contains($msg, 'di luar periode')) throw new PortalError(409, 'Periode pengumpulan laporan belum dibuka atau sudah ditutup.');
+            if (str_contains($msg, 'sudah diajukan') || str_contains($msg, 'permintaan revisi')) throw new PortalError(409, 'Laporan sudah diajukan dan tidak dapat dikirim ulang tanpa permintaan revisi.');
+            if (str_contains($msg, 'belum lengkap')) throw new PortalError(422, 'Isian laporan belum lengkap. Lengkapi seluruh bagian sebelum mengirim laporan.');
+            if (str_contains($msg, 'belum tersimpan')) throw new PortalError(409, 'Simpan draf terlebih dahulu sebelum mengirim laporan.');
+            throw new PortalError(409, 'Laporan tidak dapat diajukan saat ini.');
+        }
+        throw $e;
+    }
+    if (!is_array($result)) throw new PortalError(503, 'Pengajuan laporan belum berhasil diproses.');
+    if (isset($result['draft']) && is_array($result['draft'])) $result['draft'] = normalize_draft($result['draft']);
+    return $result;
+}
 function validate_reviews(array $v): array {
     $ops=['approve-report','revise-report','reject-report','approve-section','revise-section','approve-finance','revise-finance'];
     if(!is_string($v['reportId']??null)||!preg_match('/^-?\d{1,18}$/D',$v['reportId'])||!is_array($v['reviews']??null)||!array_is_list($v['reviews'])||count($v['reviews'])<2||count($v['reviews'])>50)throw new PortalError(400,'Batch pemeriksaan tidak valid.');

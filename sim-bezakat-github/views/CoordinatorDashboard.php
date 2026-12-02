@@ -5,6 +5,7 @@ $periodId = $dashboard['selectedPeriodId'];
 $label = $period ? helper('periodLabel',$period['month'],$period['year']) : 'Periode belum tersedia';
 $deadline = $period ? helper('formatDateTime',$period['deadline']) : null;
 $tasks = coordinator_followups($dashboard);
+$metrics = coordinator_dashboard_metrics($dashboard);
 ob_start(); ?>
 <?=view('PageHeading',['eyebrow'=>'Koordinator Beasiswa','title'=>'Dashboard Awardee Binaan',
     'description'=>'Pantau pengajuan dan perkembangan Awardee yang menjadi binaan Anda.'])?>
@@ -26,13 +27,15 @@ ob_start(); ?>
 </form>
 <?php if(!$dashboard['activePeriodId']): ?><p class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">Tidak ada periode aktif. Anda tetap dapat memilih periode yang tersedia.</p><?php endif ?>
 <p class="mb-4 text-xs text-slate-500"><?=h($label)?><?=$deadline?' · Tenggat '.$deadline.' WIB':''?></p>
-<div class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+<div class="mb-6 grid gap-4 sm:grid-cols-2 sm:grid-cols-3">
 <?php foreach([
-    ['total','users','Total Awardee Binaan','Seluruh Awardee yang masih terhubung','emerald'],
-    ['submitted','check','Sudah Mengirim Laporan','Pernah diajukan pada periode terpilih','emerald'],
-    ['notSubmitted','alert','Belum Mengirim Laporan','Belum mengisi atau masih draf','rose'],
-    ['pending','clock','Menunggu Pemeriksaan Koordinator','Pengajuan terkini pada periode terpilih','amber'],
-] as [$key,$icon,$title,$note,$tone]) echo view('DashboardStat',['icon'=>$icon,'label'=>$title,'value'=>$period || $key === 'total' ? $dashboard['summary'][$key] : '—','note'=>$note,'tone'=>$tone]); ?>
+    ['total','users','Total Binaan','Seluruh Awardee dalam cakupan Anda','emerald',false],
+    ['active','check','Binaan Aktif','Akun aktif dan status beasiswa berjalan','emerald',false],
+    ['submitted','file','Sudah Mengajukan','Pernah diajukan pada periode terpilih','emerald',true],
+    ['empty','alert','Belum Mengisi','Belum membuat laporan periode ini','rose',true],
+    ['draft','save','Draf','Sudah menyimpan draf, belum diajukan','amber',true],
+    ['pending','clock','Menunggu Pemeriksaan','Pengajuan terkini menunggu koordinator','amber',true],
+] as [$key,$icon,$title,$note,$tone,$periodScoped]) echo view('DashboardStat',['icon'=>$icon,'label'=>$title,'value'=>$period || !$periodScoped ? $metrics[$key] : '—','note'=>$note,'tone'=>$tone]); ?>
 </div>
 <section class="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
     <div class="flex flex-wrap items-center justify-between gap-3 p-5">
@@ -61,7 +64,7 @@ ob_start(); ?>
             <?php endforeach ?>
             <div class="flex flex-wrap items-center gap-2"><span class="text-[10px] text-slate-600">KHS<?=$row['academic']?' · Semester '.h($row['academic']['semester']):''?></span><?=$row['academic']?view('StatusPill',['status'=>$row['academic']['status']]):tag('span',['class'=>'text-[10px] text-slate-400'],['Belum diunggah'])?></div>
             </td>
-            <td class="px-5 py-4"><a class="inline-flex whitespace-nowrap rounded-xl border border-emerald-200 px-3 py-2 font-bold text-emerald-800" href="<?=h(coordinator_detail_url($row,$periodId))?>">Lihat Detail</a></td>
+            <td class="px-5 py-4"><a class="inline-flex whitespace-nowrap rounded-xl px-3 py-2 font-bold <?=$row['needsReview']?'bg-emerald-800 text-white hover:bg-emerald-900':'border border-emerald-200 text-emerald-800 hover:bg-emerald-50'?>" href="<?=h(coordinator_detail_url($row,$periodId))?>"><?=$row['needsReview']?'Periksa Laporan':'Lihat Detail'?></a></td>
         </tr>
         <?php endforeach ?>
         <?php if(!$dashboard['awardees']): ?><tr><td colspan="5" class="p-8 text-center text-slate-500">Belum ada Awardee binaan.</td></tr><?php endif ?>

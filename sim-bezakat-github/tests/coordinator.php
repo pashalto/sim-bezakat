@@ -28,12 +28,23 @@ foreach ([['role'=>'awardee'],['role'=>'institution'],['role'=>'ministry']] as $
 try {coordinator_dashboard(['role'=>'coordinator'],['-1']);coordinator_check(false,'invalid period');}
 catch(PortalError $error) {coordinator_check($error->status===422,'array period denied');}
 $empty=['selectedPeriodId'=>null,'activePeriodId'=>null,'periods'=>[],'awardees'=>[],
-    'summary'=>['total'=>0,'submitted'=>0,'notSubmitted'=>0,'pending'=>0]];
+    'summary'=>['total'=>0,'active'=>0,'inactive'=>0,'submitted'=>0,'notSubmitted'=>0,'empty'=>0,'draft'=>0,'pending'=>0]];
 $html=view('CoordinatorDashboard',['dashboard'=>$empty])->value;
 coordinator_check(str_contains($html,'Tidak ada tindak lanjut saat ini.'),'exact empty followup copy');
 coordinator_check(str_contains($html,'Belum ada Awardee binaan.'),'empty roster copy');
 coordinator_check(str_contains($html,'Tidak ada periode aktif.'),'no active period copy');
-coordinator_check(substr_count($html,'—')===3,'metrics without a period remain unavailable');
+coordinator_check(substr_count($html,'—')===4,'period metrics without a period remain unavailable');
+$mixed=['selectedPeriodId'=>'-1','activePeriodId'=>'-1','periods'=>[],'awardees'=>[
+    array_replace($base,['ownerId'=>'-101','status'=>'empty','accountActive'=>true,'scholarshipStatus'=>'aktif','isActive'=>true]),
+    array_replace($base,['ownerId'=>'-102','status'=>'draf','accountActive'=>true,'scholarshipStatus'=>'evaluasi','isActive'=>true]),
+    array_replace($base,['ownerId'=>'-103','status'=>'diajukan','hasSubmitted'=>true,'needsReview'=>true,'accountActive'=>true,'scholarshipStatus'=>'aktif','isActive'=>true]),
+    array_replace($base,['ownerId'=>'-104','status'=>'empty','accountActive'=>true,'scholarshipStatus'=>'nonaktif','isActive'=>false]),
+    array_replace($base,['ownerId'=>'-105','status'=>'empty','accountActive'=>false,'scholarshipStatus'=>'aktif','isActive'=>false]),
+    array_replace($base,['ownerId'=>'-101','status'=>'empty','accountActive'=>true,'scholarshipStatus'=>'aktif','isActive'=>true]),
+]];
+$m=coordinator_dashboard_metrics($mixed);
+coordinator_check($m['total']===5&&$m['active']===3&&$m['inactive']===2,'total vs active vs inactive deduplicated cleanly');
+coordinator_check($m['empty']===3&&$m['draft']===1&&$m['submitted']===1&&$m['pending']===1,'empty, draft, submitted, and pending counts separated');
 $base['fullName']='<script>alert(1)</script>';
 coordinator_check(!str_contains(h($base['fullName']),'<script>'),'awardee names escaped');
 echo $checks.' coordinator checks passed'.PHP_EOL;

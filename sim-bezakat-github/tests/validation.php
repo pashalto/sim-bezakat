@@ -37,4 +37,15 @@ check(json_encode(normalize_draft(['answers'=>[]]))==='{"answers":{}}','empty an
 $bcrypt=json_decode(file_get_contents(__DIR__.'/bcrypt-fixture.json'),true,512,JSON_THROW_ON_ERROR);
 check(password_verify($bcrypt['password'],$bcrypt['hash']),'bcryptjs 2b compatibility');
 check(password_verify($bcrypt['password'],str_replace('$2b$','$2a$',$bcrypt['hash'])),'bcryptjs 2a compatibility');
+check(rejected(fn()=>validate_submit_input(['periodId'=>'-1','version'=>1,'confirmed'=>false]),422),'submit requires confirmation statement');
+check(rejected(fn()=>validate_submit_input(['periodId'=>'-1','version'=>1,'confirmed'=>true,'extra'=>'x']),400),'submit rejects unknown fields');
+check(rejected(fn()=>submit_report(['id'=>'-2','role'=>'coordinator'],['periodId'=>'-1','version'=>1,'confirmed'=>true]),403),'coordinator cannot submit awardee report');
+check(count(missing_report_questions([]))>0,'empty answers fail completeness check');
+$mig016=file_get_contents(ROOT.'/database/migrations/016_report_submission_and_coordinator_counts.sql');
+foreach(['prayer_early','night_prayer','quran_reading'] as $qid){
+    $found=null;foreach($GLOBALS['reportSections'] as $s)foreach($s['questions'] as $q)if($q['id']===$qid)$found=$q;
+    $allMatched=$found!==null;
+    foreach(($found['options']??[]) as $opt)if(!str_contains($mig016,"'$opt'"))$allMatched=false;
+    check($allMatched,'migration 016 maps every option of '.$qid);
+}
 echo "$count checks passed\n";
